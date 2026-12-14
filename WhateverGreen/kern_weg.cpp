@@ -678,7 +678,9 @@ bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
 			WIOKit::getOSDataValue(info->videoBuiltin, "device-id", p.intelDevice);
 		DBGLOG("weg", "AGDP RC2 complete=%d AMD=%04x rev=%02x sub=%04x:%04x IGPU=%04x:%04x fb=%08x",
 			   complete, p.amdDevice, p.revision, p.subsystemVendor, p.subsystem, p.intelVendor, p.intelDevice, p.framebuffer);
-		if (complete && AgdpPolicy::useNative(p)) {
+		const bool trial = complete && checkKernelArgument("-wegagdpxt");
+		DBGLOG("weg", "AGDP RC2 trial=%d", trial);
+		if (complete && AgdpPolicy::useNative(p, trial)) {
 			SYSLOG("weg", "AGDP native policy selected for Tahoe Navi 23 with headless UHD 630");
 			return false;
 		}

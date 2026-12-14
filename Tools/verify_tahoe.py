@@ -31,7 +31,8 @@ for variant in ('Debug', 'Release'):
         data = z.read(binary)
         if not (z.getinfo(binary).external_attr >> 16 & 0o111) or b'/Users/' in data:
             raise ValueError('Check executable permissions and compiler paths')
-        if (b'AGDP RC2 complete=' in data) != (variant == 'Debug') or b'ignoring -igfxkeepsched' not in data:
+        if ((b'AGDP RC2 complete=' in data) != (variant == 'Debug')
+                or b'ignoring -igfxkeepsched' not in data or b'-wegagdpxt' not in data):
             raise ValueError('Wrong policy or configuration')
         path = Path(temp) / 'WhateverGreen'
         path.write_bytes(data)

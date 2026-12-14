@@ -255,3 +255,27 @@ panic was observed. The timeout occurred without WEG, so it cannot identify
 a WEG regression by itself. With one boot per condition, these results
 cannot establish performance equivalence or pinpoint the cause of the delay.
 No KIQ or SATA workaround is included.
+
+## RX 6600 XT trials
+
+Phase 19 builds after 8921357 accept `-wegagdpxt`. The automatic Gigabyte
+1458:2338 selection remains unchanged. The flag only extends native AGDP
+to these [PCI subsystem pairs](https://github.com/pciutils/pciids/blob/master/pci.ids#L4200-L4205).
+
+| Model | Subsystem | Tahoe evidence |
+| --- | --- | --- |
+| MSI MECH 2X XT | 1462:5021 | Policy tests only |
+| PowerColor Red Devil XT | 148C:2412 | Policy tests only |
+| Sapphire Pulse XT | 1DA2:448E | Policy tests only |
+
+Use a separate test EFI and keep a known working boot option. Require
+Darwin 25 minor >= 6, board Mac-AF89B6D9451A490B, one external AMD
+1002:73FF revision C1 and Intel 8086:3E98 framebuffer 0x3E980003.
+Reported device properties may be spoofed. Verify physical IDs first.
+Explicit agdpmod including detect takes precedence. Remove the flag to
+restore default detection. Keep a working fallback if detection loses video.
+
+Collect DEBUG policy selection, exact build UUID, OS build, ports, display
+count and FileVault result. Check Metal and three sleep/wake cycles.
+Record KIQ separately. Require real hardware evidence before enabling
+automatic selection for any additional pair.
