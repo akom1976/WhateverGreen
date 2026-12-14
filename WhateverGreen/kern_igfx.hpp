@@ -11,6 +11,7 @@
 #include "kern_fb.hpp"
 #include "kern_igfx_lspcon.hpp"
 #include "kern_igfx_backlight.hpp"
+#include "kern_igfx_scheduler.hpp"
 
 #include <Headers/kern_patcher.hpp>
 #include <Headers/kern_devinfo.hpp>
@@ -324,6 +325,7 @@ private:
 	 *  Set to true to avoid incompatible GPU firmware loading
 	 */
 	FirmwareLoad fwLoadMode {FW_AUTO};
+	IntelScheduler::Plan schedulerPlan {};
 
 	/**
 	 *  Requires framebuffer modifications

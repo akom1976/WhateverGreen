@@ -119,6 +119,8 @@ Read [FAQs](./Manual/) and avoid asking any questions. No support is provided fo
 | `igfxhswpf=1` 	  | N/A 	| Force panel fitter modeset on Haswell when the display is garbled on startup 	|
 | `igfxfcmsfbs=` 	  | `complete-modeset-framebuffers` property on IGPU 	| Specify indices of connectors for which complete modeset must be enforced. Each index is a byte in a 64-bit word; for example, value `0x010203` specifies connectors 1, 2, 3. If a connector is not in the list, the driver's logic is used to determine whether complete modeset is needed. Pass `-1` to disable.  	|
 | `igfxframe=frame` | `AAPL,ig-platform-id` or `AAPL,snb-platform-id` property on IGPU 	| Inject a dedicated framebuffer identifier into IGPU (only for TESTING purposes) 	|
+| `-igfxkeepsched` | N/A | Tahoe experiment. Preserve the driver's GraphicsSchedulerSelect, even with an explicit igfxfw setting. [Test guide](Manual/Tahoe-Intel-Scheduler.md) |
+| `-igfxnofwake` | N/A | Tahoe experiment. Skip WEG's ForceWake workaround and leave MultiForceWakeSelect unchanged. [Test guide](Manual/Tahoe-Intel-Scheduler.md) |
 | `igfxfw=2` 		    | `igfxfw` property on IGPU 	| Force loading of Apple GuC firmware 	|
 | `igfxgl=1` 		    | `disable-metal` 	| Disable Metal support on Intel 	|
 | `igfxmetal=1` 	  | `enable-metal` 	| Force enable Metal support on Intel for offline rendering 	|

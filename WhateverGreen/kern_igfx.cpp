@@ -191,6 +191,18 @@ void IGFX::processKernel(KernelPatcher &patcher, DeviceInfo *info) {
 			fwLoadMode = FW_APPLE; /* Do nothing, GuC is either unsupported due to low OS or Apple */
 		}
 		
+		// Configure ForceWake before the shared MMIO modules inspect their dependants.
+		const bool tahoe = getKernelVersion() == KernelVersion::Tahoe && supportsGuCFirmware;
+		const bool keepScheduler = tahoe && checkKernelArgument("-igfxkeepsched");
+		const bool nativeWake = tahoe && checkKernelArgument("-igfxnofwake");
+		schedulerPlan = IntelScheduler::select(tahoe, keepScheduler, nativeWake,
+			fwLoadMode == FW_APPLE, fwLoadMode == FW_GENERIC, getKernelVersion() >= KernelVersion::Catalina,
+			modForceWakeWorkaround.enabled);
+		modForceWakeWorkaround.enabled = schedulerPlan.forceWake;
+		DBGLOG("igfx", "IGSched plan fb=0x%08x connectorless=%d fw=%d keep=%d nativeWake=%d override=%u wakeHook=%d",
+			   info->reportedFramebufferId, info->reportedFramebufferIsConnectorLess, static_cast<int>(fwLoadMode),
+			   keepScheduler, nativeWake, schedulerPlan.scheduler, schedulerPlan.forceWake);
+
 		disableAccel = checkKernelArgument("-igfxvesa");
 
 		disableIGTelemetry = info->videoBuiltin->getProperty("disable-telemetry-load") != nullptr || checkKernelArgument("-igfxnotelemetryload");
@@ -305,7 +317,8 @@ bool IGFX::processKext(KernelPatcher &patcher, size_t index, mach_vm_address_t a
 
 		if (forceOpenGL || forceMetal || forceSKLAsKBL || moderniseAccelerator || fwLoadMode != FW_APPLE || disableAccel) {
 			KernelPatcher::RouteRequest request("__ZN16IntelAccelerator5startEP9IOService", wrapAcceleratorStart, orgAcceleratorStart);
-			patcher.routeMultiple(index, &request, 1, address, size);
+			if (!patcher.routeMultiple(index, &request, 1, address, size))
+				SYSLOG("igfx", "IGSched failed to route IntelAccelerator::start");
 
 			if (fwLoadMode == FW_GENERIC && getKernelVersion() <= KernelVersion::Mojave)
 				loadIGScheduler4Patches(patcher, index, address, size);
@@ -1031,9 +1044,29 @@ OSObject *IGFX::wrapCopyExistingServices(OSDictionary *matching, IOOptionBits in
 	return FunctionCast(wrapCopyExistingServices, callbackIGFX->orgCopyExistingServices)(matching, inState, options);
 }
 
+#ifdef DEBUG
+static void logIntelDevelopment(IOService *service, const char *phase) {
+	auto property = service->copyProperty("Development");
+	auto dict = OSDynamicCast(OSDictionary, property);
+	if (dict) {
+		auto scheduler = OSDynamicCast(OSNumber, dict->getObject("GraphicsSchedulerSelect"));
+		auto wake = OSDynamicCast(OSNumber, dict->getObject("MultiForceWakeSelect"));
+		DBGLOG("igfx", "IGSched %s GraphicsSchedulerSelect=%s%u MultiForceWakeSelect=%s%u",
+			   phase, scheduler ? "" : "unavailable/", scheduler ? scheduler->unsigned32BitValue() : 0U,
+			   wake ? "" : "unavailable/", wake ? wake->unsigned32BitValue() : 0U);
+	} else {
+		DBGLOG("igfx", "IGSched %s Development unavailable", phase);
+	}
+	if (property)
+		property->release();
+}
+#endif
+
 bool IGFX::applyDevelopmentPatches(IOService *that) {
-	// skip if not requested
-	if (callbackIGFX->fwLoadMode == FW_APPLE && !callbackIGFX->modForceWakeWorkaround.enabled) {
+	const auto plan = callbackIGFX->schedulerPlan;
+	const bool wakeAvailable = callbackIGFX->modForceWakeWorkaround.enabled;
+	if (!plan.changesDevelopment(wakeAvailable)) {
+		DBGLOG("igfx", "IGSched Development unchanged");
 		return true;
 	}
 
@@ -1045,48 +1078,19 @@ bool IGFX::applyDevelopmentPatches(IOService *that) {
 	if (!newDevDict)
 		return false;
 
-	// By default Apple drivers load Apple-specific firmware, which is incompatible.
-	// On KBL they do it unconditionally, which causes infinite loop.
-	// On 10.13 there is an option to ignore/load a generic firmware, which we set here.
-	// On 10.12 it is not necessary.
-	// On 10.15 an option is differently named but still there.
-	// There are some laptops that support Apple firmware, for them we want it to be loaded explicitly.
-	// REF: https://github.com/acidanthera/bugtracker/issues/748
-	if (callbackIGFX->fwLoadMode != FW_APPLE) {
-		// 1 - Automatic scheduler (Apple -> fallback to disabled)
-		// 2 - Force disable via plist (removed as of 10.15)
-		// 3 - Apple Scheduler
-		// 4 - Reference Scheduler
-		// 5 - Host Preemptive (as of 10.15)
-		uint32_t scheduler;
-		if (callbackIGFX->fwLoadMode == FW_GENERIC)
-			scheduler = 4;
-		else if (getKernelVersion() >= KernelVersion::Catalina)
-			scheduler = 5;
-		else
-			scheduler = 2;
-		auto num = OSNumber::withNumber(scheduler, 32);
-		if (num) {
-			newDevDict->setObject("GraphicsSchedulerSelect", num);
-			num->release();
-		}
-	}
-
-	// 0: Framebuffer's SafeForceWake
-	// 1: IntelAccelerator::SafeForceWakeMultithreaded (or ForceWakeWorkaround when enabled)
-	// The default is 1. Forcing 0 will result in hangs (due to misbalanced number of calls?)
-	if (callbackIGFX->modForceWakeWorkaround.enabled) {
-		auto num = OSNumber::withNumber(1ull, 32);
-		if (num) {
-			newDevDict->setObject("MultiForceWakeSelect", num);
-			num->release();
-		}
-	}
-
-	that->setProperty("Development", newDevDict);
+	// Publish only after all requested changes have been staged successfully.
+	bool staged = IntelScheduler::stage(plan, wakeAvailable, [newDevDict](const char *key, unsigned value) {
+		auto num = OSNumber::withNumber(value, 32);
+		if (!num)
+			return false;
+		bool ok = newDevDict->setObject(key, num);
+		num->release();
+		return ok;
+	});
+	bool published = staged && that->setProperty("Development", newDevDict);
 	newDevDict->release();
-
-	return true;
+	DBGLOG("igfx", "IGSched staged=%d published=%d", staged, published);
+	return published;
 }
 
 bool IGFX::applySklAsKblPatches(IOService *that) {
@@ -1151,8 +1155,14 @@ bool IGFX::wrapAcceleratorStart(IOService *that, IOService *provider) {
 	if (callbackIGFX->disableAccel)
 		return false;
 	
+#ifdef DEBUG
+	logIntelDevelopment(that, "before");
+#endif
 	if (!applyDevelopmentPatches(that))
 		SYSLOG("igfx", "failed to apply dict Development patches");
+#ifdef DEBUG
+	logIntelDevelopment(that, "after");
+#endif
 
 	OSObject *metalPluginName = that->getProperty("MetalPluginName");
 	if (metalPluginName) {

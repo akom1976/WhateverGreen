@@ -325,4 +325,6 @@ void IGFX::ForceWakeWorkaround::processGraphicsKext(KernelPatcher &patcher, size
 	
 	if (!patcher.routeMultiple(index, &request, 1, address, size))
 		SYSLOG("igfx", "Failed to route SafeForceWake.");
+	else
+		DBGLOG("igfx", "IGSched ForceWake hook installed");
 }
