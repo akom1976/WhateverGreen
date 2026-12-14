@@ -661,7 +661,7 @@ bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
 	const bool tahoe = getKernelVersion() == KernelVersion::Tahoe;
 	const bool boardMatches = !strcmp(boardId, "Mac-AF89B6D9451A490B");
 	if (tahoe)
-		DBGLOG("weg", "AGDP RC2 minor=%u implicit=%d boardMatch=%d external=%u builtin=%d",
+		DBGLOG("weg", "AGDP minor=%u implicit=%d boardMatch=%d external=%u builtin=%d",
 			   static_cast<unsigned>(getKernelMinorVersion()), implicit, boardMatches,
 			   static_cast<unsigned>(info->videoExternal.size()), info->videoBuiltin != nullptr);
 	if (info->videoBuiltin && AgdpPolicy::candidate(implicit, tahoe, getKernelMinorVersion(),
@@ -676,11 +676,9 @@ bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
 			WIOKit::getOSDataValue(card.video, "subsystem-id", p.subsystem) &&
 			WIOKit::getOSDataValue(info->videoBuiltin, "vendor-id", p.intelVendor) &&
 			WIOKit::getOSDataValue(info->videoBuiltin, "device-id", p.intelDevice);
-		DBGLOG("weg", "AGDP RC2 complete=%d AMD=%04x rev=%02x sub=%04x:%04x IGPU=%04x:%04x fb=%08x",
+		DBGLOG("weg", "AGDP complete=%d AMD=%04x rev=%02x sub=%04x:%04x IGPU=%04x:%04x fb=%08x",
 			   complete, p.amdDevice, p.revision, p.subsystemVendor, p.subsystem, p.intelVendor, p.intelDevice, p.framebuffer);
-		const bool trial = complete && checkKernelArgument("-wegagdpxt");
-		DBGLOG("weg", "AGDP RC2 trial=%d", trial);
-		if (complete && AgdpPolicy::useNative(p, trial)) {
+		if (complete && AgdpPolicy::useNative(p)) {
 			SYSLOG("weg", "AGDP native policy selected for Tahoe Navi 23 with headless UHD 630");
 			return false;
 		}

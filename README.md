@@ -3,12 +3,14 @@ WhateverGreen
 
 [![Tahoe CI](https://github.com/akom1976/WhateverGreen/actions/workflows/main.yml/badge.svg?branch=tahoe-dev)](https://github.com/akom1976/WhateverGreen/actions/workflows/main.yml?query=branch%3Atahoe-dev)
 
-#### Tahoe RC2 development · pending hardware validation
+#### Tahoe RC3 development · pending hardware validation
 
-The native AGDP exception retains the [tested hardware filters](Manual/Tahoe-Radeon.md#native-agdp-on-darwin-256)
-on Darwin 25 with minor version 6 or later. Explicit settings still win.
-Bundle version 1.7.2b2 sorts below 1.7.2. Replace the test copy completely
-and verify the loaded version. Keep RC1 available on a separate boot volume.
+RC3 removes the unvalidated `-wegagdpxt` trials. Other RX 6600 XT boards with a
+black screen on Tahoe should use [`agdpmod=ignore`](Manual/Tahoe-Radeon.md#other-rx-6600-xt-boards).
+The version comes from one setting and releases carry the CI-built kext
+([release process](Manual/Tahoe-Release.md)).
+Bundle version 1.7.2b3 sorts below 1.7.2. Replace the test copy completely
+and verify the loaded version. Keep RC2 available on a separate boot volume.
 
 #### 1.7.2-Tahoe-RC1 · tested baseline
 
@@ -155,7 +157,6 @@ Read [FAQs](./Manual/) and avoid asking any questions. No support is provided fo
 | `igfxhswpf=1` 	  | N/A 	| Force panel fitter modeset on Haswell when the display is garbled on startup 	|
 | `igfxfcmsfbs=` 	  | `complete-modeset-framebuffers` property on IGPU 	| Specify indices of connectors for which complete modeset must be enforced. Each index is a byte in a 64-bit word; for example, value `0x010203` specifies connectors 1, 2, 3. If a connector is not in the list, the driver's logic is used to determine whether complete modeset is needed. Pass `-1` to disable.  	|
 | `igfxframe=frame` | `AAPL,ig-platform-id` or `AAPL,snb-platform-id` property on IGPU 	| Inject a dedicated framebuffer identifier into IGPU (only for TESTING purposes) 	|
-| `-wegagdpxt` | N/A | Opt in to [additional RX 6600 XT trials](Manual/Tahoe-Radeon.md#rx-6600-xt-trials) on the same Tahoe platform. |
 | `-igfxkeepsched` | N/A | Tahoe experiment. Preserve the driver's GraphicsSchedulerSelect, except on Kaby/Coffee Lake outside Apple firmware mode in RC2. [Test guide](Manual/Tahoe-Intel-Scheduler.md) |
 | `-igfxnofwake` | N/A | Tahoe experiment. Skip WEG's ForceWake workaround and leave MultiForceWakeSelect unchanged. [Test guide](Manual/Tahoe-Intel-Scheduler.md) |
 | `igfxfw=2` 		    | `igfxfw` property on IGPU 	| Force loading of Apple GuC firmware 	|

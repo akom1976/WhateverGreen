@@ -1,6 +1,10 @@
  WhateverGreen Changelog
 =======================
-#### Tahoe RC2 development
+#### Tahoe RC3 development
+- Keep the tested native AGDP profile and remove the unvalidated `-wegagdpxt` trials.
+- Derive release metadata from Xcode settings. Preserve the exact CI archives tested on hardware.
+
+#### 1.7.2-Tahoe-RC2
 - Add opt-in native AGDP trials for three RX 6600 XT subsystem pairs with `-wegagdpxt`.
 - Keep the validated hardware profile on Darwin 25.6 and later 25.x kernels and log AGDP inputs in DEBUG.
 - Ignore scheduler preservation on Kaby/Coffee Lake outside Apple firmware mode.

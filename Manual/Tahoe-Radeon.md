@@ -256,26 +256,17 @@ a WEG regression by itself. With one boot per condition, these results
 cannot establish performance equivalence or pinpoint the cause of the delay.
 No KIQ or SATA workaround is included.
 
-## RX 6600 XT trials
+## Other RX 6600 XT boards
 
-Phase 19 builds after 8921357 accept `-wegagdpxt`. The automatic Gigabyte
-1458:2338 selection remains unchanged. The flag only extends native AGDP
-to these [PCI subsystem pairs](https://github.com/pciutils/pciids/blob/master/pci.ids#L4200-L4205).
+The automatic native AGDP selection only covers the tested Gigabyte
+1458:2338 board. RC2's `-wegagdpxt` trials for MSI, PowerColor and
+Sapphire boards were removed in RC3: they were never validated on hardware.
 
-| Model | Subsystem | Tahoe evidence |
-| --- | --- | --- |
-| MSI MECH 2X XT | 1462:5021 | Policy tests only |
-| PowerColor Red Devil XT | 148C:2412 | Policy tests only |
-| Sapphire Pulse XT | 1DA2:448E | Policy tests only |
+If another Navi 23 board shows a black screen on Tahoe with an iMac20,2
+SMBIOS, try a separate test EFI with `agdpmod=ignore` (or the `agdpmod` device property set to
+`ignore`). This disables WEG AGDP patches. Display recovery on other boards remains unverified. Explicit `agdpmod` values,
+including `detect`, always take precedence over the automatic selection.
 
-Use a separate test EFI and keep a known working boot option. Require
-Darwin 25 minor >= 6, board Mac-AF89B6D9451A490B, one external AMD
-1002:73FF revision C1 and Intel 8086:3E98 framebuffer 0x3E980003.
-Reported device properties may be spoofed. Verify physical IDs first.
-Explicit agdpmod including detect takes precedence. Remove the flag to
-restore default detection. Keep a working fallback if detection loses video.
-
-Collect DEBUG policy selection, exact build UUID, OS build, ports, display
-count and FileVault result. Check Metal and three sleep/wake cycles.
-Record KIQ separately. Require real hardware evidence before enabling
-automatic selection for any additional pair.
+Report the board's subsystem pair, OS build, ports and three sleep/wake
+cycles with a DEBUG build. Real hardware evidence is required before adding
+a board to the automatic selection.

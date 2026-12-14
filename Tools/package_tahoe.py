@@ -6,6 +6,8 @@ import plistlib
 import subprocess
 import zipfile
 
+import tahoe_version
+
 
 def git(*args):
     return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
@@ -14,19 +16,22 @@ def git(*args):
 root = Path(os.environ['SOURCE_ROOT'])
 out = Path(os.environ['TARGET_BUILD_DIR'])
 variant = os.environ['CONFIGURATION'].upper()
+version = tahoe_version.read(root)
+if os.environ.get('TAHOE_RC', str(version['rc'])) != str(version['rc']):
+    raise ValueError('TAHOE_RC build setting differs from the project file')
 try:
     revision = git('rev-parse', 'HEAD')
     dirty = git('status', '--porcelain', '--', 'WhateverGreen', 'WhateverGreen.xcodeproj/project.pbxproj',
-                'Tools/package_tahoe.py', 'LICENSE.txt')
+                'Tools/package_tahoe.py', 'Tools/tahoe_version.py', 'LICENSE.txt')
 except (OSError, subprocess.CalledProcessError):
     revision, dirty = 'local', ''
 short = revision[:7] + ('-dirty' if dirty else '')
-name = 'WhateverGreen-1.7.2-Tahoe-RC2-' + short + '-' + variant
+name = version['stem'] + '-' + short + '-' + variant
 bundle = 'WhateverGreen.kext/Contents/'
 binary = bundle + 'MacOS/WhateverGreen'
 info = bundle + 'Info.plist'
 meta = plistlib.loads((out / info).read_bytes())
-if (meta['CFBundleVersion'] != '1.7.2b2' or meta['CFBundleIdentifier'] != 'as.vit9696.WhateverGreen'
+if (meta['CFBundleVersion'] != version['bundle'] or meta['CFBundleIdentifier'] != 'as.vit9696.WhateverGreen'
         or meta['OSBundleLibraries']['as.vit9696.Lilu'] != '1.7.2'):
     raise ValueError('Unexpected bundle metadata')
 if variant == 'RELEASE':

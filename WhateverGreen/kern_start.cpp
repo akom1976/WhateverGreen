@@ -10,6 +10,11 @@
 #include <Headers/kern_util.hpp>
 
 #include "kern_weg.hpp"
+
+// Release candidate number, set once as TAHOE_RC in the Xcode project.
+#ifndef TAHOE_RC
+#define TAHOE_RC 0
+#endif
 #include "kern_boot_policy.hpp"
 
 static WEG weg;
@@ -41,7 +46,7 @@ PluginConfiguration ADDPR(config) {
 	[]() {
 		const auto mode = lilu.getRunMode();
 		const bool noRecovery = checkKernelArgument("-wegnorec");
-		DBGLOG("weg", "Tahoe RC2 1.7.2b2 boot mode=0x%x wegnorec=%d", mode, noRecovery);
+		DBGLOG("weg", "Tahoe RC%d %sb%d boot mode=0x%x wegnorec=%d", TAHOE_RC, xStringify(MODULE_VERSION), TAHOE_RC, mode, noRecovery);
 		if (WegBootPolicy::skipInit(noRecovery, mode)) {
 			SYSLOG("weg", "-wegnorec: installer or recovery detected, WhateverGreen stays inactive");
 			return;

@@ -8,14 +8,17 @@ import sys
 import tempfile
 import zipfile
 
+import tahoe_version
+
 build, out = map(Path, sys.argv[1:])
+version = tahoe_version.read('.')
 revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
 out.mkdir(parents=True, exist_ok=True)
 binary = 'WhateverGreen.kext/Contents/MacOS/WhateverGreen'
 info = 'WhateverGreen.kext/Contents/Info.plist'
 sums, manifests = [], []
 for variant in ('Debug', 'Release'):
-    stem = f'WhateverGreen-1.7.2-Tahoe-RC2-{revision[:7]}-{variant.upper()}'
+    stem = f"{version['stem']}-{revision[:7]}-{variant.upper()}"
     src = build / variant / (stem + '.zip')
     digest = hashlib.sha256(src.read_bytes()).hexdigest()
     line = f'{digest}  {src.name}'
@@ -25,14 +28,14 @@ for variant in ('Debug', 'Release'):
         if sorted(z.namelist()) != sorted([binary, info, 'BUILD.txt', 'LICENSE.txt']) or z.testzip():
             raise ValueError('Invalid ZIP layout or CRC')
         meta = plistlib.loads(z.read(info))
-        if (meta['CFBundleVersion'] != '1.7.2b2' or meta['OSBundleLibraries']['as.vit9696.Lilu'] != '1.7.2'
+        if (meta['CFBundleVersion'] != version['bundle'] or meta['OSBundleLibraries']['as.vit9696.Lilu'] != '1.7.2'
                 or meta['CFBundleIdentifier'] != 'as.vit9696.WhateverGreen'):
             raise ValueError('Wrong kext version or dependency')
         data = z.read(binary)
         if not (z.getinfo(binary).external_attr >> 16 & 0o111) or b'/Users/' in data:
             raise ValueError('Check executable permissions and compiler paths')
-        if ((b'AGDP RC2 complete=' in data) != (variant == 'Debug')
-                or b'ignoring -igfxkeepsched' not in data or b'-wegagdpxt' not in data):
+        if ((b'AGDP complete=' in data) != (variant == 'Debug')
+                or b'ignoring -igfxkeepsched' not in data or b'-wegagdpxt' in data):
             raise ValueError('Wrong policy or configuration')
         path = Path(temp) / 'WhateverGreen'
         path.write_bytes(data)

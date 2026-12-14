@@ -7,6 +7,9 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 env:
   PROJECT_TYPE: KEXT
   DEVELOPER_DIR: /Applications/Xcode_26.6.0.app/Contents/Developer
@@ -51,6 +54,12 @@ jobs:
           name: WhateverGreen-${{ github.sha }}
           if-no-files-found: error
           path: dist/
+
+      - name: Check published tag without replacing tested assets
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test "$TAG" = "$(python3 -I Tools/tahoe_version.py . tag)"
 
   analyze-clang:
     name: Analyze Clang
