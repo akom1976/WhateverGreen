@@ -212,6 +212,24 @@ Intel video contexts rose from zero to three during each operation while
 AMD VCN counters stayed at zero. This suggests Quick Sync use. The API did
 not identify a GPU. These short tests do not establish long-term stability.
 
-Test F should use the same revision in RELEASE with no WEG arguments.
-Verify the loaded UUID, monitor, Metal, video and sleep/wake separately.
-Keep an independent working boot option until those checks pass.
+### RELEASE follow-up on the same host
+
+Test F reached the desktop on b4d9b0a RELEASE without WEG arguments.
+The loaded UUID matched. One boot included three normal sleep cycles
+with power-button wake. Each restored 2560×1440 output and passed the
+65,536-value Metal check. No new panic report or GPU restart was observed.
+
+| Cycle | KIQ timeouts on entry | WakeTime (s) | AHCI PRT0 / PRT1 (s) | Radeon framebuffer acknowledgement (ms) |
+| --- | ---: | ---: | --- | ---: |
+| 1 | 1 | 11.246 | 11.103 / 10.977 | 343 |
+| 2 | 1 | 11.129 | 10.979 / 10.861 | 344 |
+| 3 | 1 | 11.132 | 10.990 / 10.774 | 343 |
+
+Both AHCI ports had rotating disks. Acknowledgements can overlap.
+The Radeon KIQ timeout preceded sleep in all three cases. Its relationship
+to WEG is unresolved pending equivalent cycles without WEG.
+
+Before cycle 2 and after cycle 3, VideoToolbox passed 1,800 synthetic
+720p frames per codec per run (H.264 and HEVC, hardware encode and decode).
+Intel context activity again suggested Quick Sync. These observations cover
+one graphics profile and one RELEASE boot. Keep a working fallback EFI.
