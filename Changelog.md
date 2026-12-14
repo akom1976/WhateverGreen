@@ -1,6 +1,7 @@
  WhateverGreen Changelog
 =======================
 #### v1.7.2
+- BLT (`-igfxblt`) now falls back to BLR when it cannot patch the framebuffer, fixing dark backlight control on macOS 26.7 with Whiskey Lake and Comet Lake
 - Added `-wegnorec` to keep WhateverGreen inactive in the installer and recovery
 - Require Lilu 1.7.2 or newer, which fixes AMDSupport address slot overruns on macOS 26
 - Added experimental `-radminsupport` to route only the AMDSupport functions needed by explicit connector options

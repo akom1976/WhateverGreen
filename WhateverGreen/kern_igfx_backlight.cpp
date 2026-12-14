@@ -38,11 +38,18 @@ void IGFX::BacklightRegistersFix::processKernel(KernelPatcher &patcher, DeviceIn
 	enabled = checkKernelArgument("-igfxblr");
 	if (!enabled)
 		enabled = info->videoBuiltin->getProperty("enable-backlight-registers-fix") != nullptr;
-	if (!enabled)
-		return;
-	
-	if (WIOKit::getOSDataValue(info->videoBuiltin, "max-backlight-freq", targetBacklightFrequency))
+
+	// Read the custom frequency even when BLR is off: BLT may fall back to BLR later.
+	if (WIOKit::getOSDataValue(info->videoBuiltin, "max-backlight-freq", targetBacklightFrequency) && enabled)
 		DBGLOG("igfx", "BLR: Will use the custom backlight frequency %u.", targetBacklightFrequency);
+}
+
+void IGFX::BacklightRegistersFix::enableAsFallback(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
+	if (enabled)
+		return;
+	SYSLOG("igfx", "BLR: Enabled as a fallback for BLT. Use -igfxblr directly to skip BLT on this macOS release.");
+	enabled = true;
+	processFramebufferKext(patcher, index, address, size);
 }
 
 void IGFX::BacklightRegistersFix::processFramebufferKext(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
@@ -302,6 +309,7 @@ void IGFX::BacklightRegistersAltFix::processFramebufferKext(KernelPatcher &patch
 	auto probeContext = self->probeMemberOffsets(orgHwSetBacklight, kMaxNumInstructions);
 	if (!probeContext.isValid()) {
 		SYSLOG("igfx", "BLT: [COMM] Error: Failed to find the offset of one of the required member field.");
+		callbackIGFX->modBacklightRegistersFix.enableAsFallback(patcher, index, address, size);
 		return;
 	}
 	
@@ -318,7 +326,10 @@ void IGFX::BacklightRegistersAltFix::processFramebufferKext(KernelPatcher &patch
 		// Guard: Identify the location of the inlined invocation and the register that stores the controller instance
 		auto invocationContext = descriptor->probe(probeContext);
 		if (!invocationContext.isValid()) {
+			// macOS 26.7 calls hwSetBacklight() again instead of inlining it (acidanthera/bugtracker#2560).
+			// The WriteRegister32 hooks used by BLR work again in that case, so fall back to BLR.
 			SYSLOG("igfx", "BLT: [COMM] Error: Unable to find the position of the inlined invocation of hwSetBacklight() in %s().", descriptor->name);
+			callbackIGFX->modBacklightRegistersFix.enableAsFallback(patcher, index, address, size);
 			return;
 		}
 		

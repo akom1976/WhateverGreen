@@ -1604,6 +1604,13 @@ private:
 		void init() override;
 		void processKernel(KernelPatcher &patcher, DeviceInfo *info) override;
 		void processFramebufferKext(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) override;
+
+		/**
+		 *  Enable BLR from BLT when BLT cannot patch the framebuffer (e.g. macOS 26.7 no longer inlines hwSetBacklight())
+		 *
+		 *  @note BLT requires MMIO write access too, so the shared write support module is already active.
+		 */
+		void enableAsFallback(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size);
 	} modBacklightRegistersFix;
 	
 	/**
