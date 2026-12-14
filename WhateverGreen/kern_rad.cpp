@@ -328,23 +328,25 @@ bool RAD::processKext(KernelPatcher &patcher, size_t index, mach_vm_address_t ad
 			   static_cast<unsigned>(getKernelVersion()), static_cast<unsigned>(getKernelMinorVersion()),
 			   static_cast<unsigned>(lilu.getRunMode()), useCustomAgdpDecision, forceVesaMode, dviSingleLink);
 		processConnectorOverrides(patcher, address, size, true);
-		DBGLOG("rad", "AMDSupport originals start=%d getV1=%d getV2=%d translateV1=%d translateV2=%d error=%d",
+		DBGLOG("rad", "AMDSupport originals start=%d getV1=%d getV2=%d translateV1=%d translateV2=%d",
 			   orgATIControllerStart != 0, orgGetConnectorsInfoV1 != 0, orgGetConnectorsInfoV2 != 0,
-			   orgTranslateAtomConnectorInfoV1 != 0, orgTranslateAtomConnectorInfoV2 != 0, patcher.getError());
+			   orgTranslateAtomConnectorInfoV1 != 0, orgTranslateAtomConnectorInfoV2 != 0);
 
 		if (useCustomAgdpDecision) {
 			KernelPatcher::RouteRequest request("__ZN16AtiDeviceControl16notifyLinkChangeE31kAGDCRegisterLinkControlEvent_tmj", wrapNotifyLinkChange, orgNotifyLinkChange);
-			if (!patcher.routeMultiple(index, &request, 1, address, size))
+			const bool routed = patcher.routeMultiple(index, &request, 1, address, size);
+			if (!routed)
 				SYSLOG("rad", "failed to route AtiDeviceControl::notifyLinkChange, custom AGDP decision is not active");
-			DBGLOG("rad", "AMDSupport notifyLinkChange error=%d", patcher.getError());
+			DBGLOG("rad", "AMDSupport notifyLinkChange routed=%d", routed);
 		}
 
 		if (getKernelVersion() > KernelVersion::Mojave ||
 			(getKernelVersion() == KernelVersion::Mojave && getKernelMinorVersion() >= 5)) {
 			KernelPatcher::RouteRequest request("__ZN13ATIController8TestVRAME13PCI_REG_INDEXb", doNotTestVram);
-			if (!patcher.routeMultiple(index, &request, 1, address, size))
+			const bool routed = patcher.routeMultiple(index, &request, 1, address, size);
+			if (!routed)
 				SYSLOG("rad", "failed to route ATIController::TestVRAM");
-			DBGLOG("rad", "AMDSupport TestVRAM error=%d", patcher.getError());
+			DBGLOG("rad", "AMDSupport TestVRAM routed=%d", routed);
 		}
 
 		return true;
@@ -694,9 +696,12 @@ void RAD::applyPropertyFixes(IOService *service, uint32_t connectorNum) {
 void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gettable, IOService *ctrl, RADConnectors::Connector *connectors, uint8_t *sz, uint8_t inputCount) {
 	if (!ctrl || !connectors || !sz)
 		return;
+	// The input count is only assumed to be the buffer capacity. If the driver returned more
+	// connectors than that, the assumption does not hold: drop the cap instead of skipping
+	// CFG_FB_LIMIT and connector-priority, which upstream always applies.
 	if (inputCount && *sz > inputCount) {
-		DBGLOG("rad", "AMDSupport detected count %u exceeds input %u, skipping overrides", *sz, inputCount);
-		return;
+		DBGLOG("rad", "AMDSupport detected count %u exceeds input %u, not using input as capacity", *sz, inputCount);
+		inputCount = 0;
 	}
 
 	if (atomutils) {

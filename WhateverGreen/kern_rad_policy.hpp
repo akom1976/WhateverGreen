@@ -18,8 +18,9 @@ namespace RadPolicy {
 	}
 
 	// An unknown input limit must not authorise expansion.
-	constexpr bool acceptsCount(unsigned requested, unsigned input, unsigned detected) {
-		return requested && requested <= 255 && requested <= (input ? input : detected);
+	constexpr bool acceptsCount(unsigned requested, unsigned input, unsigned /* detected */) {
+		// Without a known capacity keep upstream behaviour: any count from 1 to 255.
+		return requested && requested <= 255 && (!input || requested <= input);
 	}
 
 	constexpr unsigned priorityPasses(unsigned senses, unsigned types) {

@@ -1,6 +1,8 @@
  WhateverGreen Changelog
 =======================
 #### v1.7.2
+- Keep CFG_FB_LIMIT and connector-priority when the driver reports more connectors than its input count, and allow connector-count above the detected count again when no input count is known.
+- Ignore `-igfxkeepsched` unless Apple GuC firmware is in use, to avoid the KBL/CFL boot hang of acidanthera/bugtracker#748.
 - Add opt-in Tahoe Intel scheduler preservation (`-igfxkeepsched`), independent ForceWake workaround opt-out (`-igfxnofwake`) and IGSched debug logs.
 - Publish Intel Development settings only when all requested changes have been staged successfully.
 - Preflight Intel BLT probes before applying changes. On Tahoe Darwin 25.6+, fall back to BLR on KBL/CFL probe failure before any BLT writes (acidanthera/bugtracker#2560).

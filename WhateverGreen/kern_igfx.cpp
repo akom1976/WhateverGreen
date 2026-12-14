@@ -193,7 +193,12 @@ void IGFX::processKernel(KernelPatcher &patcher, DeviceInfo *info) {
 		
 		// Configure ForceWake before the shared MMIO modules inspect their dependants.
 		const bool tahoe = getKernelVersion() == KernelVersion::Tahoe && supportsGuCFirmware;
-		const bool keepScheduler = tahoe && checkKernelArgument("-igfxkeepsched");
+		bool keepScheduler = tahoe && checkKernelArgument("-igfxkeepsched");
+		// Without Apple GuC firmware the driver's scheduler choice loops forever on KBL/CFL (acidanthera/bugtracker#748).
+		if (keepScheduler && fwLoadMode != FW_APPLE) {
+			SYSLOG("igfx", "IGSched: ignoring -igfxkeepsched, it needs Apple GuC firmware (igfxfw=2)");
+			keepScheduler = false;
+		}
 		const bool nativeWake = tahoe && checkKernelArgument("-igfxnofwake");
 		schedulerPlan = IntelScheduler::select(tahoe, keepScheduler, nativeWake,
 			fwLoadMode == FW_APPLE, fwLoadMode == FW_GENERIC, getKernelVersion() >= KernelVersion::Catalina,

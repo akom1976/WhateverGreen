@@ -25,8 +25,11 @@ existing host path requests 5, the generic path requests 4 and the Apple
 path leaves the key alone. With automatic configuration WEG selects the
 Apple path for Apple firmware and the host path otherwise. The existing
 `igfxfw` boot argument takes precedence over the IGPU property.
-`-igfxkeepsched` suppresses the scheduler write regardless of the resolved
-mode. It does not force any firmware to load. Do not mix `igfxfw` changes
+`-igfxkeepsched` suppresses the scheduler write only when the resolved mode
+is the Apple path (Apple firmware or `igfxfw=2`). In any other mode it is
+ignored and logged: without Apple GuC firmware the driver's own scheduler can
+loop forever at boot on KBL/CFL (acidanthera/bugtracker#748). It does not
+force any firmware to load. Do not mix `igfxfw` changes
 into the first comparison. These properties alone cannot identify running
 firmware or prove a cause of a kernel panic.
 
