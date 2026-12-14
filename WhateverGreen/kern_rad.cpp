@@ -338,17 +338,25 @@ bool RAD::processKext(KernelPatcher &patcher, size_t index, mach_vm_address_t ad
 	}
 
 	if (kextRadeonSupport.loadIndex == index) {
+		DBGLOG("rad", "AMDSupport begin Darwin=%u.%u mode=0x%x agdp=%d vesa=%d dvi=%d",
+			   static_cast<unsigned>(getKernelVersion()), static_cast<unsigned>(getKernelMinorVersion()),
+			   static_cast<unsigned>(lilu.getRunMode()), useCustomAgdpDecision, forceVesaMode, dviSingleLink);
 		processConnectorOverrides(patcher, address, size, true);
+		DBGLOG("rad", "AMDSupport originals start=%d getV1=%d getV2=%d translateV1=%d translateV2=%d error=%d",
+			   orgATIControllerStart != 0, orgGetConnectorsInfoV1 != 0, orgGetConnectorsInfoV2 != 0,
+			   orgTranslateAtomConnectorInfoV1 != 0, orgTranslateAtomConnectorInfoV2 != 0, patcher.getError());
 
 		if (getKernelVersion() > KernelVersion::Mojave ||
 			(getKernelVersion() == KernelVersion::Mojave && getKernelMinorVersion() >= 5)) {
 			KernelPatcher::RouteRequest request("__ZN13ATIController8TestVRAME13PCI_REG_INDEXb", doNotTestVram);
 			patcher.routeMultiple(index, &request, 1, address, size);
+			DBGLOG("rad", "AMDSupport TestVRAM error=%d", patcher.getError());
 		}
 
 		if (useCustomAgdpDecision) {
 			KernelPatcher::RouteRequest request("__ZN16AtiDeviceControl16notifyLinkChangeE31kAGDCRegisterLinkControlEvent_tmj", wrapNotifyLinkChange, orgNotifyLinkChange);
 			patcher.routeMultiple(index, &request, 1, address, size);
+			DBGLOG("rad", "AMDSupport notifyLinkChange error=%d", patcher.getError());
 		}
 
 		return true;
@@ -690,6 +698,7 @@ void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gett
 
 	// Check if the user wants to override automatically detected connectors
 	auto cons = ctrl->getProperty("connectors");
+	DBGLOG("rad", "AMDSupport connectors input=%u property=%d atom=%d", *sz, cons != nullptr, atomutils != nullptr);
 	if (cons) {
 		auto consData = OSDynamicCast(OSData, cons);
 		if (consData) {
@@ -698,6 +707,7 @@ void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gett
 
 			uint32_t consCount;
 			if (WIOKit::getOSDataValue(ctrl, "connector-count", consCount)) {
+				DBGLOG("rad", "AMDSupport connectors requested=%u original=%u", consCount, *sz);
 				*sz = consCount;
 				DBGLOG("rad", "getConnectorsInfo got size override to %u", *sz);
 			}
@@ -741,7 +751,7 @@ void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gett
 		}
 	}
 
-	DBGLOG("rad", "getConnectorsInfo resulting %u connectors follow", *sz);
+	DBGLOG("rad", "AMDSupport connectors output=%u", *sz);
 	RADConnectors::print(connectors, *sz);
 }
 
