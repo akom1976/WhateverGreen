@@ -185,3 +185,33 @@ Look for "AGDP native policy selected" in kernel logs. Check the loaded
 UUID, display mode and AGDC registration. Missing early logs alone cannot
 establish which branch ran. Sleep, wake and multi-display use require
 separate testing.
+
+### Hardware results on 25G342
+
+One boot per row on the profile above, with Lilu 1.7.2 and DEBUG
+`-wegdbg`. Errors count occurrences of "AGDC failed to register with
+controller" in the captured kernel logs.
+
+| Test | Revision | Additional WEG arguments | Desktop | AGDC errors |
+| --- | --- | --- | --- | ---: |
+| A | 6ac2a63 | none | black screen | 4 |
+| B | 6ac2a63 | -radnosupport | black screen | 4 |
+| C | 6ac2a63 | -radnosupport agdpmod=ignore | online | 0 |
+| D | 6ac2a63 | agdpmod=ignore | online | 0 |
+| E | b4d9b0a | none | online | 0 |
+
+Test E loaded the expected DEBUG UUID and reproduced D's 2560×1440
+output without an explicit AGDP override. The early policy-selection
+message was absent from the captured log. The boot result supports the
+change, but does not directly confirm the internal branch.
+
+On E the RX 6600 XT passed a Metal compute check (65,536 integer results).
+VideoToolbox encoded and decoded 12 synthetic 1280×720 NV12 8-bit frames
+per codec (H.264 and HEVC), reporting hardware acceleration and zero errors.
+Intel video contexts rose from zero to three during each operation while
+AMD VCN counters stayed at zero. This suggests Quick Sync use. The API did
+not identify a GPU. These short tests do not establish long-term stability.
+
+Test F should use the same revision in RELEASE with no WEG arguments.
+Verify the loaded UUID, monitor, Metal, video and sleep/wake separately.
+Keep an independent working boot option until those checks pass.
