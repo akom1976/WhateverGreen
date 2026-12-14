@@ -1540,6 +1540,7 @@ private:
 		 *  @note Its value can be specified via max-backlight-freq property.
 		 */
 		uint32_t targetBacklightFrequency {};
+		bool registered {false};
 		
 		/**
 		 *  [KBL ] User-requested pwm control value obtained from BXT_BLC_PWM_CTL1.
@@ -1604,6 +1605,8 @@ private:
 		void init() override;
 		void processKernel(KernelPatcher &patcher, DeviceInfo *info) override;
 		void processFramebufferKext(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) override;
+
+		void loadFrequency(DeviceInfo *info);
 	} modBacklightRegistersFix;
 	
 	/**
@@ -1613,6 +1616,7 @@ private:
 	 *  @note This class defines the interface for concrete BLT submodules, each of which fixes a particular platform.
 	 */
 	class BacklightRegistersAltFix: public PatchSubmodule {
+		bool writesStarted {false};
 	protected:
 		/**
 		 *  Fallback PWM frequency if the system was initialized with a frequency of 0
@@ -1672,7 +1676,7 @@ private:
 			 *  Validate this invocation context
 			 */
 			bool isValid() const {
-				return this->start != 0 && this->end != 0 && this->registerController != 0;
+				return this->start != 0 && this->end > this->start && this->registerController != 0;
 			}
 			
 			/**
@@ -1739,6 +1743,7 @@ private:
 			 *  Set `true` if this function, after patched, will invoke `hwSetBacklight()` with the brightness level stored in the framebuffer controller instead of 0
 			 */
 			bool useCurrentBrightnessLevel {true};
+			InvocationContext invocation {};
 			
 			/**
 			 *  [Convenient] Find the location of an inlined invocations of `hwSetBacklight()` in this function

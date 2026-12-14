@@ -9,6 +9,7 @@
 #include "kern_igfx_backlight.hpp"
 #include "kern_igfx_kexts.hpp"
 #include "kern_igfx.hpp"
+#include "kern_igfx_blt_policy.hpp"
 #include <Headers/kern_time.hpp>
 #include <Headers/kern_disasm.hpp>
 
@@ -38,11 +39,14 @@ void IGFX::BacklightRegistersFix::processKernel(KernelPatcher &patcher, DeviceIn
 	enabled = checkKernelArgument("-igfxblr");
 	if (!enabled)
 		enabled = info->videoBuiltin->getProperty("enable-backlight-registers-fix") != nullptr;
-	if (!enabled)
-		return;
-	
+
+	if (enabled)
+		loadFrequency(info);
+}
+
+void IGFX::BacklightRegistersFix::loadFrequency(DeviceInfo *info) {
 	if (WIOKit::getOSDataValue(info->videoBuiltin, "max-backlight-freq", targetBacklightFrequency))
-		DBGLOG("igfx", "BLR: Will use the custom backlight frequency %u.", targetBacklightFrequency);
+		DBGLOG("igfx", "BLR: Custom backlight frequency %u.", targetBacklightFrequency);
 }
 
 void IGFX::BacklightRegistersFix::processFramebufferKext(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
@@ -75,7 +79,9 @@ void IGFX::BacklightRegistersFix::processFramebufferKext(KernelPatcher &patcher,
 
 	// This patch will overwrite WriteRegister32 function to rescale all the register writes of backlight controller.
 	// Slightly different methods are used for CFL hardware running on KBL and CFL drivers.
-	// Guard: Register injections based on the current framebuffer in use
+	// Do not append the same linked-list nodes twice on a second callback.
+	if (registered)
+		return;
 	auto framebuffer = Value::of(callbackIGFX->getRealFramebuffer(index));
 	if (framebuffer.isOneOf(&kextIntelKBLFb)) {
 		DBGLOG("igfx", "BLR: [KBL ] Will setup the fix for KBL platform.");
@@ -87,7 +93,9 @@ void IGFX::BacklightRegistersFix::processFramebufferKext(KernelPatcher &patcher,
 		callbackIGFX->modMMIORegistersWriteSupport.replacerList.add(&dCFLPWMDuty1);
 	} else {
 		SYSLOG("igfx", "BLR: [ERR!] Found an unsupported platform. Will not perform any injections.");
+		return;
 	}
+	registered = true;
 }
 
 void IGFX::BacklightRegistersFix::wrapKBLWriteRegisterPWMFreq1(void *controller, uint32_t reg, uint32_t value) {
@@ -244,9 +252,12 @@ void IGFX::BacklightRegistersAltFix::init() {
 }
 
 void IGFX::BacklightRegistersAltFix::processKernel(KernelPatcher &patcher, DeviceInfo *info) {
-	enabled = checkKernelArgument("-igfxblt");
-	if (!enabled)
-		enabled = info->videoBuiltin->getProperty("enable-backlight-registers-alternative-fix") != nullptr;
+	// Explicit BLR takes precedence. BLR is configured first in submodules.
+	auto &blr = callbackIGFX->modBacklightRegistersFix;
+	enabled = !blr.enabled && (checkKernelArgument("-igfxblt") ||
+		info->videoBuiltin->getProperty("enable-backlight-registers-alternative-fix") != nullptr);
+	if (enabled && getKernelVersion() == KernelVersion::Tahoe && getKernelMinorVersion() >= 6)
+		blr.loadFrequency(info);
 }
 
 void IGFX::BacklightRegistersAltFix::processFramebufferKext(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
@@ -298,45 +309,62 @@ void IGFX::BacklightRegistersAltFix::processFramebufferKext(KernelPatcher &patch
 		return;
 	}
 	
-	// Guard: Analyze `hwSetBacklight()` to find the offset of each required member field in the framebuffer controller
+	using BacklightPolicy::Result;
+	auto fallback = [&](Result reason) {
+		if (!BacklightPolicy::allowFallback(getKernelVersion() == KernelVersion::Tahoe,
+				getKernelMinorVersion(), writesStarted, reason))
+			return;
+		// Shared MMIO support is installed before BLT and BLR. Failed
+		// dependencies disable both modules before this callback runs.
+		auto &blr = callbackIGFX->modBacklightRegistersFix;
+		enabled = false;
+		blr.enabled = true;
+		SYSLOG("igfx", "BLT: Probe failed before writes, switching to BLR.");
+		blr.processFramebufferKext(patcher, index, address, size);
+	};
+
 	auto probeContext = self->probeMemberOffsets(orgHwSetBacklight, kMaxNumInstructions);
 	if (!probeContext.isValid()) {
-		SYSLOG("igfx", "BLT: [COMM] Error: Failed to find the offset of one of the required member field.");
+		SYSLOG("igfx", "BLT: Unable to locate required backlight fields.");
+		fallback(Result::ProbeFailed);
 		return;
 	}
-	
-	// Analyze and patch each function that contains an inlined invocation of `hwSetBacklight()`
-	for (auto descriptor = self->getFunctionDescriptors(); descriptor->name != nullptr; descriptor += 1) {
-		// Guard: Resolve the symbol of the current function
-		descriptor->address = patcher.solveSymbol(index, descriptor->symbol, address, size);
-		if (descriptor->address == 0) {
-			SYSLOG("igfx", "BLT: [COMM] Error: Failed to find the address of %s().", descriptor->name);
+
+	auto probe = [&](FunctionDescriptor &descriptor) {
+		descriptor.address = patcher.solveSymbol(index, descriptor.symbol, address, size);
+		if (!descriptor.address) {
+			SYSLOG("igfx", "BLT: Missing symbol for %s().", descriptor.name);
 			patcher.clearError();
-			return;
+			return Result::MissingSymbol;
 		}
-		
-		// Guard: Identify the location of the inlined invocation and the register that stores the controller instance
-		auto invocationContext = descriptor->probe(probeContext);
-		if (!invocationContext.isValid()) {
-			SYSLOG("igfx", "BLT: [COMM] Error: Unable to find the position of the inlined invocation of hwSetBacklight() in %s().", descriptor->name);
-			return;
+		descriptor.invocation = descriptor.probe(probeContext);
+		if (!descriptor.invocation.isValid()) {
+			SYSLOG("igfx", "BLT: No valid inlined invocation in %s().", descriptor.name);
+			return Result::ProbeFailed;
 		}
-		
-		// Guard: Patch the function to invoke `hwSetBacklight()` explicitly
-		if (!descriptor->revert(probeContext, invocationContext, patcher, orgHwSetBacklight)) {
-			SYSLOG("igfx", "BLT: [COMM] Error: Failed to patch the function %s().", descriptor->name);
-			return;
-		} else {
-			DBGLOG("igfx", "BLT: [COMM] Reverted the inlined invocation of hwSetBacklight() in %s() sucessfully.", descriptor->name);
-		}
+		return Result::Ready;
+	};
+
+	auto apply = [&](FunctionDescriptor &descriptor) {
+		writesStarted = true;
+		return descriptor.revert(probeContext, descriptor.invocation, patcher, orgHwSetBacklight);
+	};
+	auto result = BacklightPolicy::prepareAndApply(self->getFunctionDescriptors(), probe, apply);
+	if (result != Result::Ready) {
+		if (result == Result::WriteFailed)
+			SYSLOG("igfx", "BLT: Write failed, leaving BLR disabled.");
+		else
+			fallback(result);
+		return;
 	}
 
-	// Guard: Replace the implementation of `hwSetBacklight()`
-	KernelPatcher::RouteRequest request(kHwSetBacklightSymbol, self->getHwSetBacklightWrapper());
-	SYSLOG_COND(!patcher.routeMultiple(index, &request, 1, address, size), "igfx", "BLT: [COMM] Error: Failed to route hwSetBacklight().");
-	
-	// Save the probe context which is needed by the hwSetBacklight wrapper
+	// Publish the offsets before the wrapper can run.
 	self->probeContext = probeContext;
+	KernelPatcher::RouteRequest request(kHwSetBacklightSymbol, self->getHwSetBacklightWrapper());
+	if (!patcher.routeMultiple(index, &request, 1, address, size))
+		SYSLOG("igfx", "BLT: Failed to route hwSetBacklight(), leaving BLR disabled.");
+	else
+		DBGLOG("igfx", "BLT: Installed hwSetBacklight wrapper.");
 }
 
 bool IGFX::BacklightRegistersAltFix::revertInlinedInvocation(const FunctionDescriptor &descriptor,

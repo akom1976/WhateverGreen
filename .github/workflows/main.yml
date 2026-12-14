@@ -29,8 +29,8 @@ jobs:
         run: |
           src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/Lilu/master/Lilu/Scripts/bootstrap.sh) && eval "$src" || exit 1
 
-      - name: Check Radeon routing policy
-        run: clang++ -std=c++17 -Wall -Wextra -Werror -fsyntax-only Tests/rad_policy.cpp
+      - name: Check Radeon routing and Intel backlight policy
+        run: clang++ -std=c++17 -Wall -Wextra -Werror -fsyntax-only Tests/rad_policy.cpp Tests/igfx_blt_policy.cpp
       - name: Check boot modes, ATOM records and Radeon connector layouts
         run: >-
           clang++ -arch x86_64 -std=c++17 -nostdinc++ -ffreestanding -fno-rtti -fno-exceptions

@@ -2677,6 +2677,35 @@ If you have a KBL/CFL-based laptop and rely on the Backlight Registers Fix (BLR)
 
 Note that this alternative fix is only available for users who have laptops using Kaby Lake's or Coffee Lake's graphics driver and running macOS 13.4 or later. You can add the property `enable-backlight-registers-alternative-fix` to `IGPU` or use the boot argument `-igfxblt` to enable this new fix and remove the boot argument `-igfxblr` and/or the device property `enable-backlight-registers-fix`. If you wish to use the Backlight Smoother on macOS 13.4 or later, you need to add both `-igfxblt` and `-igfxbls` to the boot arguments.
 
+**Tahoe fork: BLT fallback.** On KBL and CFL framebuffers, request BLT
+alone with `-igfxblt` or the equivalent device property. If BLR is also
+requested, BLR takes precedence. Neither option is enabled by default.
+The driver layout reported in [issue 2560](https://github.com/acidanthera/bugtracker/issues/2560)
+can prevent BLT from finding the expected inlined calls.
+
+On Tahoe (Darwin 25.6 or later within Darwin 25), BLT can switch to BLR
+when a required field or inline pattern is missing. Multiple macOS builds
+share the same Darwin version. A version match alone never triggers BLR.
+All sites are probed before writes. A missing symbol, unsupported framebuffer,
+failed shared MMIO hook or failure during patch application does not trigger
+the switch. There is no rollback of writes already made on a write failure.
+BLR honours an existing `max-backlight-freq` property.
+
+**Hardware check.** Use a separate test EFI with Lilu 1.7.2 or newer and
+DEBUG WEG with `-wegdbg`. Compare BLT alone against BLR alone using the
+same framebuffer, OS build and panel. Remove equivalent properties from the
+test configuration if they would enable both fixes. Inspect the current boot:
+
+```sh
+log show --last boot --style compact --predicate 'process == "kernel" AND (eventMessage CONTAINS "BLT:" OR eventMessage CONTAINS "BLR:")'
+```
+
+Look for either the installed BLT wrapper or the switch to BLR followed
+by BLR setup and actual register activity. Check the first image at cold
+boot, adjustment from minimum to maximum and three sleep/wake cycles.
+A switch message alone does not establish that the panel works.
+
+
 Note that Ice Lake platforms are not affected because `WriteRegister32` is not inlined in backlight related functions.
 
 ## Fix the issue that the builtin display remains garbled after the system boots on ICL platforms

@@ -1,6 +1,7 @@
  WhateverGreen Changelog
 =======================
 #### v1.7.2
+- Preflight Intel BLT probes before applying changes. On Tahoe Darwin 25.6+, fall back to BLR on KBL/CFL probe failure before any BLT writes (acidanthera/bugtracker#2560).
 - Improve Navi10 PWM scaling and check the backlight setter before routing (based on kodeaqua/WhateverGreen). Limit cached reads to the last written connection until panel reinitialisation.
 - Trace AGDP selection, link changes, wake probes and timing fallback in DEBUG builds.
 - Validate Radeon connector overrides before copying, skip missing ATOM tables and handle short records and long priority lists (adapted from kodeaqua/WhateverGreen).
