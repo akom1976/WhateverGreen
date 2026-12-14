@@ -69,6 +69,9 @@ Read [FAQs](./Manual/) and avoid asking any questions. No support is provided fo
 | `-radcodec` 		| N/A 	| Force the spoofed PID to be used in AMDRadeonVADriver 	|
 | `-raddvi` 		  | N/A 	| Enable DVI transmitter correction (required for 290X, 370, etc.) 	|
 | `-radvesa` 		  | N/A 	| Disable ATI/AMD video acceleration completely 	|
+| `-radnosupport` 	| N/A 	| Do not patch AMDSupport at all (emergency switch: connector overrides and `-radvesa` stop working) 	|
+| `-radminsupport` 	| N/A 	| Route only the AMDSupport functions the active options need (default on macOS 26 and newer) 	|
+| `-radfullsupport` 	| N/A 	| Route all AMDSupport functions as before, also on macOS 26 and newer 	|
 | `radpg=15` 		  | N/A 	| Disable several power-gating modes (see [FAQ Radeon](./Manual/FAQ.Radeon.en.md), required for Cape Verde GPUs: Radeon HD 7730/7750/7770/R7 250/R7 250X) 	|
 
 ##### Board-id

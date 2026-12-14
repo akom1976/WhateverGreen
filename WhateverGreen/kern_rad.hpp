@@ -331,6 +331,21 @@ private:
 	bool forceCodecInfo {false};
 
 	/**
+	 *  Do not patch AMDSupport at all (emergency switch, -radnosupport)
+	 */
+	bool disableSupportPatches {false};
+
+	/**
+	 *  At least one AMD GPU has a "connectors" device property
+	 */
+	bool hasConnectorOverrides {false};
+
+	/**
+	 *  Route only the AMDSupport functions needed by the active options (macOS 26+ by default, -radminsupport elsewhere)
+	 */
+	bool minimalSupportRoutes {false};
+
+	/**
 	 *  Current max used hardware kexts
 	 */
 	size_t maxHardwareKexts {MaxRadeonHardware};

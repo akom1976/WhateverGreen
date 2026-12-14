@@ -118,8 +118,20 @@ void RAD::init(bool enableNavi10Bkl) {
 	// Fix codec PID to be spoofed PID if requested
 	forceCodecInfo = checkKernelArgument("-radcodec");
 
+	// Emergency switch: leave AMDSupport untouched. Connector overrides and -radvesa will not work.
+	disableSupportPatches = checkKernelArgument("-radnosupport");
+
+	// macOS 26 packs AMDSupport much tighter, leaving very little room for Lilu address slots.
+	// Only route what the active options need there, to keep the number of patched functions low.
+	minimalSupportRoutes = getKernelVersion() >= KernelVersion::Tahoe || checkKernelArgument("-radminsupport");
+	if (checkKernelArgument("-radfullsupport"))
+		minimalSupportRoutes = false;
+
 	// To support overriding connectors and -radvesa mode we need to patch AMDSupport.
-	lilu.onKextLoadForce(&kextRadeonSupport);
+	if (disableSupportPatches)
+		SYSLOG("rad", "-radnosupport: AMDSupport will not be patched, connector overrides and -radvesa are disabled");
+	else
+		lilu.onKextLoadForce(&kextRadeonSupport);
 	// Mojave dropped legacy GPU support (5xxx and 6xxx).
 	if (getKernelVersion() < KernelVersion::Mojave)
 		lilu.onKextLoadForce(&kextRadeonLegacySupport);
@@ -155,6 +167,9 @@ void RAD::processKernel(KernelPatcher &patcher, DeviceInfo *info) {
 
 			if (info->videoExternal[i].video->getProperty("enable-gva-support"))
 				enableGvaSupport = true;
+
+			if (info->videoExternal[i].video->getProperty("connectors"))
+				hasConnectorOverrides = true;
 
 			// When injecting values into device properties one cannot specify boolean types.
 			// Provide special support for Force_Load_FalconSMUFW.
@@ -338,17 +353,20 @@ bool RAD::processKext(KernelPatcher &patcher, size_t index, mach_vm_address_t ad
 	}
 
 	if (kextRadeonSupport.loadIndex == index) {
+		// ATIController::start goes first: its short prologue needs an address slot, and on macOS 26 there are only a few.
 		processConnectorOverrides(patcher, address, size, true);
+
+		if (useCustomAgdpDecision) {
+			KernelPatcher::RouteRequest request("__ZN16AtiDeviceControl16notifyLinkChangeE31kAGDCRegisterLinkControlEvent_tmj", wrapNotifyLinkChange, orgNotifyLinkChange);
+			if (!patcher.routeMultiple(index, &request, 1, address, size))
+				SYSLOG("rad", "failed to route AtiDeviceControl::notifyLinkChange, custom AGDP decision is not active");
+		}
 
 		if (getKernelVersion() > KernelVersion::Mojave ||
 			(getKernelVersion() == KernelVersion::Mojave && getKernelMinorVersion() >= 5)) {
 			KernelPatcher::RouteRequest request("__ZN13ATIController8TestVRAME13PCI_REG_INDEXb", doNotTestVram);
-			patcher.routeMultiple(index, &request, 1, address, size);
-		}
-
-		if (useCustomAgdpDecision) {
-			KernelPatcher::RouteRequest request("__ZN16AtiDeviceControl16notifyLinkChangeE31kAGDCRegisterLinkControlEvent_tmj", wrapNotifyLinkChange, orgNotifyLinkChange);
-			patcher.routeMultiple(index, &request, 1, address, size);
+			if (!patcher.routeMultiple(index, &request, 1, address, size))
+				SYSLOG("rad", "failed to route ATIController::TestVRAM");
 		}
 
 		return true;
@@ -469,16 +487,34 @@ void RAD::process24BitOutput(KernelPatcher &patcher, KernelPatcher::KextInfo &in
 void RAD::processConnectorOverrides(KernelPatcher &patcher, mach_vm_address_t address, size_t size, bool modern) {
 	if (modern) {
 		if (getKernelVersion() >= KernelVersion::HighSierra) {
-			KernelPatcher::RouteRequest requests[] {
-				KernelPatcher::RouteRequest("__ZN14AtiBiosParser116getConnectorInfoEP13ConnectorInfoRh", wrapGetConnectorsInfoV1, orgGetConnectorsInfoV1),
-				KernelPatcher::RouteRequest("__ZN14AtiBiosParser216getConnectorInfoEP13ConnectorInfoRh", wrapGetConnectorsInfoV2, orgGetConnectorsInfoV2),
-				KernelPatcher::RouteRequest("__ZN14AtiBiosParser126translateAtomConnectorInfoERN30AtiObjectInfoTableInterface_V117AtomConnectorInfoER13ConnectorInfo",
-											wrapTranslateAtomConnectorInfoV1, orgTranslateAtomConnectorInfoV1),
-				KernelPatcher::RouteRequest("__ZN14AtiBiosParser226translateAtomConnectorInfoERN30AtiObjectInfoTableInterface_V217AtomConnectorInfoER13ConnectorInfo",
-											wrapTranslateAtomConnectorInfoV2, orgTranslateAtomConnectorInfoV2),
-				KernelPatcher::RouteRequest("__ZN13ATIController5startEP9IOService", wrapATIControllerStart, orgATIControllerStart)
-			};
-			patcher.routeMultiple(kextRadeonSupport.loadIndex, requests, address, size);
+			bool needConnectors = !minimalSupportRoutes || hasConnectorOverrides || dviSingleLink;
+			bool needStart = !minimalSupportRoutes || needConnectors || forceVesaMode;
+			DBGLOG("rad", "AMDSupport routes: minimal %d, start %d, connectors %d (overrides %d, dvi %d, vesa %d)",
+				   minimalSupportRoutes, needStart, needConnectors, hasConnectorOverrides, dviSingleLink, forceVesaMode);
+
+			// Route the controller start alone and first, so it gets an address slot before anything else.
+			if (needStart) {
+				KernelPatcher::RouteRequest request("__ZN13ATIController5startEP9IOService", wrapATIControllerStart, orgATIControllerStart);
+				if (!patcher.routeMultiple(kextRadeonSupport.loadIndex, &request, 1, address, size)) {
+					SYSLOG("rad", "failed to route ATIController::start, connector overrides and -radvesa are disabled");
+					// Connector wrappers depend on the provider set in ATIController::start.
+					needConnectors = false;
+				}
+			}
+
+			if (needConnectors) {
+				KernelPatcher::RouteRequest requests[] {
+					KernelPatcher::RouteRequest("__ZN14AtiBiosParser116getConnectorInfoEP13ConnectorInfoRh", wrapGetConnectorsInfoV1, orgGetConnectorsInfoV1),
+					KernelPatcher::RouteRequest("__ZN14AtiBiosParser216getConnectorInfoEP13ConnectorInfoRh", wrapGetConnectorsInfoV2, orgGetConnectorsInfoV2),
+					KernelPatcher::RouteRequest("__ZN14AtiBiosParser126translateAtomConnectorInfoERN30AtiObjectInfoTableInterface_V117AtomConnectorInfoER13ConnectorInfo",
+												wrapTranslateAtomConnectorInfoV1, orgTranslateAtomConnectorInfoV1),
+					KernelPatcher::RouteRequest("__ZN14AtiBiosParser226translateAtomConnectorInfoERN30AtiObjectInfoTableInterface_V217AtomConnectorInfoER13ConnectorInfo",
+												wrapTranslateAtomConnectorInfoV2, orgTranslateAtomConnectorInfoV2),
+				};
+				// Each wrapper is independent: route whatever resolves instead of giving up on the first missing symbol.
+				if (!patcher.routeMultiple(kextRadeonSupport.loadIndex, requests, address, size, true, true))
+					SYSLOG("rad", "failed to route some AtiBiosParser connector functions, connector overrides may be incomplete");
+			}
 		} else {
 			KernelPatcher::RouteRequest requests[] {
 				KernelPatcher::RouteRequest("__ZN23AtiAtomBiosDceInterface17getConnectorsInfoEP13ConnectorInfoRh", wrapGetConnectorsInfoV1, orgGetConnectorsInfoV1),
