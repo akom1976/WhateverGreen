@@ -29,6 +29,8 @@ jobs:
         run: |
           src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/Lilu/master/Lilu/Scripts/bootstrap.sh) && eval "$src" || exit 1
 
+      - name: Check Radeon routing policy
+        run: clang++ -std=c++17 -Wall -Wextra -Werror -fsyntax-only Tests/rad_policy.cpp
       - run: xcodebuild -jobs 1 -configuration Debug
       - run: xcodebuild -jobs 1 -configuration Release
 

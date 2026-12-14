@@ -1,6 +1,10 @@
  WhateverGreen Changelog
 =======================
 #### v1.7.2
+- Require Lilu 1.7.2 or newer, which fixes AMDSupport address slot overruns on macOS 26
+- On macOS 26+ omit unused DVI translation hooks while preserving connector priority and automatic framebuffer limits. Select with `-radminsupport` or `-radfullsupport`.
+- Route ATIController::start first and report AMDSupport routing failures
+- Added `-radnosupport` to leave AMDSupport unpatched as an emergency switch
 - Added force modeset for eDP displays on Haswell via igfxhswpf=1, thx @Ampernic
 
 #### v1.7.1

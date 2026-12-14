@@ -15,6 +15,7 @@
 #include "kern_agdc.hpp"
 #include "kern_atom.hpp"
 #include "kern_con.hpp"
+#include "kern_rad_policy.hpp"
 
 class RAD {
 public:
@@ -329,6 +330,8 @@ private:
 	 *  Force getHWInfo call to return spoofed PID for codec support
 	 */
 	bool forceCodecInfo {false};
+
+	RadPolicy::Mode supportMode {RadPolicy::Mode::Full};
 
 	/**
 	 *  Current max used hardware kexts

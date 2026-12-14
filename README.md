@@ -3,7 +3,7 @@ WhateverGreen
 
 [![Build Status](https://github.com/acidanthera/WhateverGreen/actions/workflows/main.yml/badge.svg?branch=master)](https://github.com/acidanthera/WhateverGreen/actions) [![Scan Status](https://scan.coverity.com/projects/16177/badge.svg?flat=1)](https://scan.coverity.com/projects/16177)
 
-[Lilu](https://github.com/acidanthera/Lilu) plugin providing patches to select GPUs on macOS. Requires Lilu 1.5.6 or newer.
+[Lilu](https://github.com/acidanthera/Lilu) plugin providing patches to select GPUs on macOS. Requires Lilu 1.7.2 or newer.
 
 #### Features
 
@@ -69,6 +69,9 @@ Read [FAQs](./Manual/) and avoid asking any questions. No support is provided fo
 | `-radcodec` 		| N/A 	| Force the spoofed PID to be used in AMDRadeonVADriver 	|
 | `-raddvi` 		  | N/A 	| Enable DVI transmitter correction (required for 290X, 370, etc.) 	|
 | `-radvesa` 		  | N/A 	| Disable ATI/AMD video acceleration completely 	|
+| `-radnosupport` 	| N/A 	| Do not patch AMDSupport at all (emergency switch: connector overrides and `-radvesa` stop working) 	|
+| `-radminsupport` 	| N/A 	| Skip optional AMDSupport translation hooks unless `-raddvi` is set (default on macOS 26+, available from 10.13) 	|
+| `-radfullsupport` 	| N/A 	| Request both translation hooks even without `-raddvi`. Overrides `-radminsupport`. `-radnosupport` takes precedence. 	|
 | `radpg=15` 		  | N/A 	| Disable several power-gating modes (see [FAQ Radeon](./Manual/FAQ.Radeon.en.md), required for Cape Verde GPUs: Radeon HD 7730/7750/7770/R7 250/R7 250X) 	|
 
 ##### Board-id

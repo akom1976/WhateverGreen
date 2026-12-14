@@ -118,8 +118,13 @@ void RAD::init(bool enableNavi10Bkl) {
 	// Fix codec PID to be spoofed PID if requested
 	forceCodecInfo = checkKernelArgument("-radcodec");
 
-	// To support overriding connectors and -radvesa mode we need to patch AMDSupport.
-	lilu.onKextLoadForce(&kextRadeonSupport);
+	supportMode = RadPolicy::select(getKernelVersion() >= KernelVersion::Tahoe,
+		checkKernelArgument("-radnosupport"), checkKernelArgument("-radminsupport"), checkKernelArgument("-radfullsupport"));
+	if (supportMode == RadPolicy::Mode::Disabled)
+		SYSLOG("rad", "-radnosupport: AMDSupport hooks disabled, including connector overrides and -radvesa");
+	else
+		lilu.onKextLoadForce(&kextRadeonSupport);
+
 	// Mojave dropped legacy GPU support (5xxx and 6xxx).
 	if (getKernelVersion() < KernelVersion::Mojave)
 		lilu.onKextLoadForce(&kextRadeonLegacySupport);
@@ -337,7 +342,7 @@ bool RAD::processKext(KernelPatcher &patcher, size_t index, mach_vm_address_t ad
 		return true;
 	}
 
-	if (kextRadeonSupport.loadIndex == index) {
+	if (supportMode != RadPolicy::Mode::Disabled && kextRadeonSupport.loadIndex == index) {
 		DBGLOG("rad", "AMDSupport begin Darwin=%u.%u mode=0x%x agdp=%d vesa=%d dvi=%d",
 			   static_cast<unsigned>(getKernelVersion()), static_cast<unsigned>(getKernelMinorVersion()),
 			   static_cast<unsigned>(lilu.getRunMode()), useCustomAgdpDecision, forceVesaMode, dviSingleLink);
@@ -346,17 +351,19 @@ bool RAD::processKext(KernelPatcher &patcher, size_t index, mach_vm_address_t ad
 			   orgATIControllerStart != 0, orgGetConnectorsInfoV1 != 0, orgGetConnectorsInfoV2 != 0,
 			   orgTranslateAtomConnectorInfoV1 != 0, orgTranslateAtomConnectorInfoV2 != 0, patcher.getError());
 
+		if (useCustomAgdpDecision) {
+			KernelPatcher::RouteRequest request("__ZN16AtiDeviceControl16notifyLinkChangeE31kAGDCRegisterLinkControlEvent_tmj", wrapNotifyLinkChange, orgNotifyLinkChange);
+			if (!patcher.routeMultiple(index, &request, 1, address, size))
+				SYSLOG("rad", "failed to route AtiDeviceControl::notifyLinkChange, custom AGDP decision is not active");
+			DBGLOG("rad", "AMDSupport notifyLinkChange error=%d", patcher.getError());
+		}
+
 		if (getKernelVersion() > KernelVersion::Mojave ||
 			(getKernelVersion() == KernelVersion::Mojave && getKernelMinorVersion() >= 5)) {
 			KernelPatcher::RouteRequest request("__ZN13ATIController8TestVRAME13PCI_REG_INDEXb", doNotTestVram);
-			patcher.routeMultiple(index, &request, 1, address, size);
+			if (!patcher.routeMultiple(index, &request, 1, address, size))
+				SYSLOG("rad", "failed to route ATIController::TestVRAM");
 			DBGLOG("rad", "AMDSupport TestVRAM error=%d", patcher.getError());
-		}
-
-		if (useCustomAgdpDecision) {
-			KernelPatcher::RouteRequest request("__ZN16AtiDeviceControl16notifyLinkChangeE31kAGDCRegisterLinkControlEvent_tmj", wrapNotifyLinkChange, orgNotifyLinkChange);
-			patcher.routeMultiple(index, &request, 1, address, size);
-			DBGLOG("rad", "AMDSupport notifyLinkChange error=%d", patcher.getError());
 		}
 
 		return true;
@@ -477,6 +484,14 @@ void RAD::process24BitOutput(KernelPatcher &patcher, KernelPatcher::KextInfo &in
 void RAD::processConnectorOverrides(KernelPatcher &patcher, mach_vm_address_t address, size_t size, bool modern) {
 	if (modern) {
 		if (getKernelVersion() >= KernelVersion::HighSierra) {
+			// Both getConnectorInfo variants need the provider, even for automatic
+			// CFG_FB_LIMIT and priority-only setups. Install start before either.
+			KernelPatcher::RouteRequest start("__ZN13ATIController5startEP9IOService", wrapATIControllerStart, orgATIControllerStart);
+			if (!patcher.routeMultiple(kextRadeonSupport.loadIndex, &start, 1, address, size)) {
+				SYSLOG("rad", "failed to route ATIController::start, skipping connector hooks and -radvesa");
+				return;
+			}
+
 			KernelPatcher::RouteRequest requests[] {
 				KernelPatcher::RouteRequest("__ZN14AtiBiosParser116getConnectorInfoEP13ConnectorInfoRh", wrapGetConnectorsInfoV1, orgGetConnectorsInfoV1),
 				KernelPatcher::RouteRequest("__ZN14AtiBiosParser216getConnectorInfoEP13ConnectorInfoRh", wrapGetConnectorsInfoV2, orgGetConnectorsInfoV2),
@@ -484,9 +499,14 @@ void RAD::processConnectorOverrides(KernelPatcher &patcher, mach_vm_address_t ad
 											wrapTranslateAtomConnectorInfoV1, orgTranslateAtomConnectorInfoV1),
 				KernelPatcher::RouteRequest("__ZN14AtiBiosParser226translateAtomConnectorInfoERN30AtiObjectInfoTableInterface_V217AtomConnectorInfoER13ConnectorInfo",
 											wrapTranslateAtomConnectorInfoV2, orgTranslateAtomConnectorInfoV2),
-				KernelPatcher::RouteRequest("__ZN13ATIController5startEP9IOService", wrapATIControllerStart, orgATIControllerStart)
 			};
-			patcher.routeMultiple(kextRadeonSupport.loadIndex, requests, address, size);
+			// Keep the two getConnectorInfo requests first. Only the last two
+			// requests implement optional transmitter correction.
+			static_assert(arrsize(requests) == 4, "Update RadPolicy for new parser routes");
+			const size_t count = RadPolicy::parserCount(supportMode, dviSingleLink);
+			DBGLOG("rad", "AMDSupport minimal=%d parser requests=%zu", supportMode == RadPolicy::Mode::Minimal, count);
+			if (!patcher.routeMultiple(kextRadeonSupport.loadIndex, &requests[0], count, address, size, true, true))
+				SYSLOG("rad", "failed to route one or more AtiBiosParser functions");
 		} else {
 			KernelPatcher::RouteRequest requests[] {
 				KernelPatcher::RouteRequest("__ZN23AtiAtomBiosDceInterface17getConnectorsInfoEP13ConnectorInfoRh", wrapGetConnectorsInfoV1, orgGetConnectorsInfoV1),
