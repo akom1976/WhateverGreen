@@ -1,22 +1,31 @@
 WhateverGreen
 =============
 
-[![Build Status](https://github.com/acidanthera/WhateverGreen/actions/workflows/main.yml/badge.svg?branch=master)](https://github.com/acidanthera/WhateverGreen/actions) [![Scan Status](https://scan.coverity.com/projects/16177/badge.svg?flat=1)](https://scan.coverity.com/projects/16177)
+[![Tahoe CI](https://github.com/akom1976/WhateverGreen/actions/workflows/main.yml/badge.svg?branch=tahoe-dev)](https://github.com/akom1976/WhateverGreen/actions/workflows/main.yml?query=branch%3Atahoe-dev)
 
-[Lilu](https://github.com/acidanthera/Lilu) plugin providing patches to select GPUs on macOS. Requires Lilu 1.7.2 or newer.
+#### 1.7.2-Tahoe-RC1 · experimental fork
 
-#### Tahoe development fork
+This [Lilu](https://github.com/acidanthera/Lilu) plugin is based on
+[acidanthera/WhateverGreen](https://github.com/acidanthera/WhateverGreen).
+RC1 requires Lilu **1.7.2 or newer**. The tested RELEASE binary is from
+`b4d9b0a`. Its bundle version remains 1.7.2.
 
-On Darwin 25.6 the [tested iMac20,2 graphics profile](Manual/Tahoe-Radeon.md#native-agdp-on-darwin-256)
-keeps AppleGraphicsDevicePolicy unmodified by default. Explicit `agdpmod`
-settings retain precedence.
+| Tested configuration | Result |
+| --- | --- |
+| Tahoe 26.7.3 (25G342), iMac20,2, i9-9900K | Reached the desktop after FileVault unlock without WEG arguments |
+| RX 6600 XT (1002:73FF C1, subsystem 1458:2338), one 2560×1440 display | Metal compute and three sleep/wake cycles passed |
+| Headless UHD 630 (8086:3E98, platform 0x3E980003) | Hardware H.264 and HEVC passed with automatic GPU selection |
 
-Use Lilu 1.7.2 or newer before loading this build. Archives include
-`Tahoe-dev-<revision>` (`local` without Git, `-dirty` for tracked source or project edits). Bundle identity and
-version remain unchanged. Start with a separate test EFI and DEBUG
-`-wegdbg` only. See [Radeon diagnostics](Manual/Tahoe-Radeon.md) and
-[Intel test order](Manual/Tahoe-Intel-Scheduler.md). Preserving the Intel
-scheduler can hang boot or wake on Kaby Lake and Coffee Lake.
+The native AGDP exception requires the [exact Darwin 25.6 profile](Manual/Tahoe-Radeon.md#native-agdp-on-darwin-256).
+Explicit `agdpmod` settings take precedence. Other profiles follow existing
+detection. Laptop panels, multiple displays and other builds remain unverified
+for RC1. The feature list below describes the wider project.
+
+Use a separate test EFI with Lilu before WhateverGreen and keep a working
+boot option. Start with RELEASE and no WEG arguments. See the
+[RC1 notes](Manual/Tahoe-RC1.md), [hardware results](Manual/Tahoe-Radeon.md#hardware-results-on-25g342)
+and [Intel test guide](Manual/Tahoe-Intel-Scheduler.md). Experimental
+`-igfxkeepsched` can hang boot or wake on Kaby Lake and Coffee Lake.
 
 #### Features
 

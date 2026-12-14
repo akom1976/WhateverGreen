@@ -226,10 +226,27 @@ with power-button wake. Each restored 2560×1440 output and passed the
 | 3 | 1 | 11.132 | 10.990 / 10.774 | 343 |
 
 Both AHCI ports had rotating disks. Acknowledgements can overlap.
-The Radeon KIQ timeout preceded sleep in all three cases. Its relationship
-to WEG is unresolved pending equivalent cycles without WEG.
+The Radeon KIQ timeout preceded sleep in all three cases.
 
 Before cycle 2 and after cycle 3, VideoToolbox passed 1,800 synthetic
 720p frames per codec per run (H.264 and HEVC, hardware encode and decode).
 Intel context activity again suggested Quick Sync. These observations cover
 one graphics profile and one RELEASE boot. Keep a working fallback EFI.
+
+### Test G without WhateverGreen
+
+The control configuration disabled only the WEG Kernel/Add entry. The
+loaded driver list confirmed WEG was absent. The display, Lilu 1.7.2,
+OS build and SATA disks matched F. Intel GraphicsSchedulerSelect changed
+from 5 to 0. MultiForceWakeSelect remained 1.
+
+| Cycle | KIQ timeouts on entry | WakeTime (s) | AHCI PRT0 / PRT1 (s) | Radeon framebuffer acknowledgement (ms) |
+| --- | ---: | ---: | --- | ---: |
+| G1 | 1 | 11.202 | 11.036 / 10.763 | 345 |
+| G2 | 1 | 11.279 | 10.962 / 11.134 | 343 |
+
+Both wakes restored the display and passed Metal. No GPU restart or new
+panic was observed. The timeout occurred without WEG, so it cannot identify
+a WEG regression by itself. With one boot per condition, these results
+cannot establish performance equivalence or pinpoint the cause of the delay.
+No KIQ or SATA workaround is included.

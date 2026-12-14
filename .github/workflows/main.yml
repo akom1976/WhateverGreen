@@ -57,7 +57,8 @@ jobs:
           if-no-files-found: error
           path: build/*/*.zip
       - name: Upload to Release
-        if: github.event_name == 'release'
+        # RC1 uses the hardware-tested binary and its own checksum.
+        if: github.event_name == 'release' && github.event.release.tag_name != '1.7.2-Tahoe-RC1'
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}

@@ -1,8 +1,11 @@
  WhateverGreen Changelog
 =======================
-#### v1.7.2
-- Tahoe fork phase 13: keep native AGDP for the tested Darwin 25.6 Navi 23 and headless UHD 630 profile when no explicit policy is selected.
-- Tahoe fork phase 11: keep automatic framebuffer limits on connector count mismatches while skipping table access. Log routing outcomes, count pairs and Navi PWM read sources.
+#### 1.7.2-Tahoe-RC1 · 2026-12-14
+
+- [Release notes and limitations](Manual/Tahoe-RC1.md). Source b4d9b0a, bundle version 1.7.2.
+- Record the Test G control. The KIQ timeout occurred on sleep entry both with and without WEG. No KIQ workaround is included.
+- Keep native AGDP for the tested Darwin 25.6 Navi 23 and headless UHD 630 profile when no explicit policy is selected.
+- Keep automatic framebuffer limits on connector count mismatches while skipping table access. Log routing outcomes, count pairs and Navi PWM read sources.
 - Warn about experimental scheduler preservation on Kaby Lake and Coffee Lake. Identify development archives by Git revision.
 - Add opt-in Tahoe Intel scheduler preservation (`-igfxkeepsched`), independent ForceWake workaround opt-out (`-igfxnofwake`) and IGSched debug logs.
 - Publish Intel Development settings only when all requested changes have been staged successfully.
@@ -15,6 +18,8 @@
 - Add `-wegnorec` to skip WEG initialisation only when Lilu detects installer or Recovery.
 - Route ATIController::start first and report AMDSupport routing failures
 - Added `-radnosupport` to leave AMDSupport unpatched as an emergency switch
+
+#### v1.7.2 (upstream base)
 - Added force modeset for eDP displays on Haswell via igfxhswpf=1, thx @Ampernic
 
 #### v1.7.1
