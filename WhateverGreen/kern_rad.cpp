@@ -118,7 +118,7 @@ void RAD::init(bool enableNavi10Bkl) {
 	// Fix codec PID to be spoofed PID if requested
 	forceCodecInfo = checkKernelArgument("-radcodec");
 
-	supportMode = RadPolicy::select(getKernelVersion() >= KernelVersion::Tahoe,
+	supportMode = RadPolicy::select(
 		checkKernelArgument("-radnosupport"), checkKernelArgument("-radminsupport"), checkKernelArgument("-radfullsupport"));
 	if (supportMode == RadPolicy::Mode::Disabled)
 		SYSLOG("rad", "-radnosupport: AMDSupport hooks disabled, including connector overrides and -radvesa");

@@ -7,8 +7,10 @@
 
 #include <Headers/plugin_start.hpp>
 #include <Headers/kern_api.hpp>
+#include <Headers/kern_util.hpp>
 
 #include "kern_weg.hpp"
+#include "kern_boot_policy.hpp"
 
 static WEG weg;
 
@@ -37,6 +39,13 @@ PluginConfiguration ADDPR(config) {
 	KernelVersion::SnowLeopard,
 	KernelVersion::Tahoe,
 	[]() {
+		const auto mode = lilu.getRunMode();
+		const bool noRecovery = checkKernelArgument("-wegnorec");
+		DBGLOG("weg", "boot mode=0x%x wegnorec=%d", mode, noRecovery);
+		if (WegBootPolicy::skipInit(noRecovery, mode)) {
+			SYSLOG("weg", "-wegnorec: installer or recovery detected, WhateverGreen stays inactive");
+			return;
+		}
 		weg.init();
 	}
 };

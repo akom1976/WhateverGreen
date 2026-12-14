@@ -52,6 +52,7 @@ Read [FAQs](./Manual/) and avoid asking any questions. No support is provided fo
 | `-wegbeta` 		  | N/A 	| Enable WhateverGreen on unsupported macOS versions (26 and below are enabled by default) 	|
 | `-wegdbg` 		  | N/A 	| Enable debug printing (available in DEBUG binaries) 	|
 | `-wegoff` 		  | N/A 	| Disable WhateverGreen 	|
+| `-wegnorec` | N/A | Skip WEG initialisation when Lilu reports installer or Recovery. [OTA limitations](Manual/Tahoe-Radeon.md#installer-recovery-and-ota) |
 
 ##### Switch GPU
 
@@ -70,8 +71,8 @@ Read [FAQs](./Manual/) and avoid asking any questions. No support is provided fo
 | `-raddvi` 		  | N/A 	| Enable DVI transmitter correction (required for 290X, 370, etc.) 	|
 | `-radvesa` 		  | N/A 	| Disable ATI/AMD video acceleration completely 	|
 | `-radnosupport` 	| N/A 	| Do not patch AMDSupport at all (emergency switch: connector overrides and `-radvesa` stop working) 	|
-| `-radminsupport` 	| N/A 	| Skip optional AMDSupport translation hooks unless `-raddvi` is set (default on macOS 26+, available from 10.13) 	|
-| `-radfullsupport` 	| N/A 	| Request both translation hooks even without `-raddvi`. Overrides `-radminsupport`. `-radnosupport` takes precedence. 	|
+| `-radminsupport` 	| N/A 	| Skip optional AMDSupport translation hooks unless `-raddvi` is set (opt-in from 10.13, including Tahoe) 	|
+| `-radfullsupport` 	| N/A 	| Keep the default full routing even without `-raddvi`. Overrides `-radminsupport`. `-radnosupport` takes precedence. 	|
 | `radpg=15` 		  | N/A 	| Disable several power-gating modes (see [FAQ Radeon](./Manual/FAQ.Radeon.en.md), required for Cape Verde GPUs: Radeon HD 7730/7750/7770/R7 250/R7 250X) 	|
 
 ##### Board-id

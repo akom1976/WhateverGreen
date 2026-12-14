@@ -31,6 +31,38 @@ Compare the upstream baseline at 17a7874 with this diagnostic branch on
 the same OS build. Test cold boot, recovery, sleep/wake and external display
 hot plug separately. Check the output image and acceleration as well as boot.
 
+## Installer, Recovery and OTA
+
+By default WEG initialises in normal, Safe Mode and installer/Recovery
+boots. Add `-wegnorec` to a separate test EFI to skip `weg.init()` when
+Lilu reports the installer/Recovery bit. This affects all GPU vendors.
+The kext can still appear loaded. The switch leaves normal and Safe Mode
+boots alone unless Lilu also reports the installer bit. Avoid this option
+if the installer needs a WEG patch to display an image.
+
+With a DEBUG build and `-wegdbg`, record the WEG boot mode before each
+stage. A skip message is logged when the option takes effect. Keep an
+independent known-good EFI with the usual configuration.
+
+| Phase | Expected behaviour with -wegnorec |
+| --- | --- |
+| Normal boot or Safe Mode alone | WEG initialises |
+| Recovery or installer identified by Lilu | WEG skips initialisation |
+| OTA restart | Follow the reported mode on each boot, even if the volume name changes |
+| Final normal boot | WEG initialises again without changing the EFI |
+
+[Lilu 1.7.2](https://github.com/acidanthera/Lilu/blob/1.7.2/Lilu/Sources/kern_start.cpp#L278-L291)
+detects installer environments from device tree and RAM disk boot signals.
+A later OTA stage can report normal mode, as discussed in
+[WEG PR 126](https://github.com/acidanthera/WhateverGreen/pull/126).
+This branch does not guess the boot phase from a filename or volume label.
+The [Lilu AMDSupport fix](https://github.com/acidanthera/Lilu/pull/102)
+is still required. If a normal-classified stage must be tested without
+WEG, use the existing `-wegoff` only on a separate temporary boot option.
+It disables WEG on every boot using that option. Return to the usual EFI
+afterwards. Record initial and final builds and verify acceleration after
+the last restart. No OTA was performed as part of the compile-time tests.
+
 ## AMDSupport modes
 
 The integration of 8503564 keeps both getConnectorInfo variants in minimal
@@ -41,8 +73,7 @@ requests (AGDP and TestVRAM) retain their own conditions.
 
 | Configuration | Parser requests when start succeeds |
 | --- | --- |
-| Tahoe or newer, default | 2 |
-| High Sierra through Sequoia, default | 4 |
+| High Sierra and later, including Tahoe, default | 4 |
 | `-radminsupport` | 2 |
 | `-raddvi` or `-radfullsupport` | 4 |
 | `-radnosupport` | No AMDSupport hooks, including start, AGDP notification and TestVRAM |
@@ -52,13 +83,13 @@ The separate legacy driver path is unchanged. With two requests, both
 translate flags should be zero. Four requests include both translation
 hooks. This counts requests, not successful installations.
 
-Compare default and full with automatic detection, a priority-only setup
+Compare default and minimal with automatic detection, a priority-only setup
 and a known valid override. Check port order, CFG_FB_LIMIT in IORegistry,
 secondary display wake and DVI where applicable. Compare against c9c76a1
 for original routing order. Full mode still uses the new start-first order.
 Do not infer connector buffer capacity from the initial count alone.
 
-The compile-time test in Tests/rad_policy.cpp covers all 32 input combinations.
+The compile-time test in Tests/rad_policy.cpp covers all 16 switch combinations independently of OS version.
 It does not test Apple driver symbols, actual routing or display behaviour.
 
 ## Connector validation

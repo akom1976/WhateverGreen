@@ -5,7 +5,8 @@
 - Trace AGDP selection, link changes, wake probes and timing fallback in DEBUG builds.
 - Validate Radeon connector overrides before copying, skip missing ATOM tables and handle short records and long priority lists (adapted from kodeaqua/WhateverGreen).
 - Require Lilu 1.7.2 or newer, which fixes AMDSupport address slot overruns on macOS 26
-- On macOS 26+ omit unused DVI translation hooks while preserving connector priority and automatic framebuffer limits. Select with `-radminsupport` or `-radfullsupport`.
+- Default to full Radeon routing on Tahoe. Opt in to reduced DVI routing with `-radminsupport`, retaining connector priority and automatic framebuffer limits.
+- Add `-wegnorec` to skip WEG initialisation only when Lilu detects installer or Recovery.
 - Route ATIController::start first and report AMDSupport routing failures
 - Added `-radnosupport` to leave AMDSupport unpatched as an emergency switch
 - Added force modeset for eDP displays on Haswell via igfxhswpf=1, thx @Ampernic

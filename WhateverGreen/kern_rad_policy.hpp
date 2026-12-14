@@ -5,10 +5,10 @@
 namespace RadPolicy {
 	enum class Mode { Disabled, Minimal, Full };
 
-	constexpr Mode select(bool tahoe, bool disable, bool minimal, bool full) {
+	constexpr Mode select(bool disable, bool minimal, bool full) {
 		if (disable)
 			return Mode::Disabled;
-		return full || !(tahoe || minimal) ? Mode::Full : Mode::Minimal;
+		return minimal && !full ? Mode::Minimal : Mode::Full;
 	}
 
 	constexpr unsigned parserCount(Mode mode, bool dvi) {
