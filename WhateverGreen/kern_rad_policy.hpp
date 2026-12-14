@@ -17,6 +17,11 @@ namespace RadPolicy {
 		return mode == Mode::Minimal && !dvi ? 2 : 4;
 	}
 
+	// A count mismatch permits scalar property updates only.
+	constexpr bool tableAccessible(unsigned input, unsigned detected) {
+		return !input || detected <= input;
+	}
+
 	// An unknown input limit must not authorise expansion.
 	constexpr bool acceptsCount(unsigned requested, unsigned input, unsigned detected) {
 		return requested && requested <= 255 && requested <= (input ? input : detected);

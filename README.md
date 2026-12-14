@@ -5,6 +5,15 @@ WhateverGreen
 
 [Lilu](https://github.com/acidanthera/Lilu) plugin providing patches to select GPUs on macOS. Requires Lilu 1.7.2 or newer.
 
+#### Tahoe development fork
+
+Use Lilu 1.7.2 or newer before loading this build. Archives include
+`Tahoe-dev-<revision>` (`local` without Git, `-dirty` for tracked source or project edits). Bundle identity and
+version remain unchanged. Start with a separate test EFI and DEBUG
+`-wegdbg` only. See [Radeon diagnostics](Manual/Tahoe-Radeon.md) and
+[Intel test order](Manual/Tahoe-Intel-Scheduler.md). Preserving the Intel
+scheduler can hang boot or wake on Kaby Lake and Coffee Lake.
+
 #### Features
 
 - Fixes boot to black screen on AMD and NVIDIA

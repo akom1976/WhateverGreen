@@ -195,6 +195,11 @@ void IGFX::processKernel(KernelPatcher &patcher, DeviceInfo *info) {
 		const bool tahoe = getKernelVersion() == KernelVersion::Tahoe && supportsGuCFirmware;
 		const bool keepScheduler = tahoe && checkKernelArgument("-igfxkeepsched");
 		const bool nativeWake = tahoe && checkKernelArgument("-igfxnofwake");
+		const auto generation = BaseDeviceInfo::get().cpuGeneration;
+		if (IntelScheduler::warnPreserve(keepScheduler, fwLoadMode == FW_APPLE,
+				generation == CPUInfo::CpuGeneration::KabyLake || generation == CPUInfo::CpuGeneration::CoffeeLake))
+			SYSLOG("igfx", "experimental -igfxkeepsched on KBL/CFL may hang at boot or wake (fw=%d connectorless=%d)",
+				   static_cast<int>(fwLoadMode), info->reportedFramebufferIsConnectorLess);
 		schedulerPlan = IntelScheduler::select(tahoe, keepScheduler, nativeWake,
 			fwLoadMode == FW_APPLE, fwLoadMode == FW_GENERIC, getKernelVersion() >= KernelVersion::Catalina,
 			modForceWakeWorkaround.enabled);

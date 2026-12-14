@@ -3,6 +3,10 @@
 // A zero override means leave the key alone, including when it is absent.
 // Never write zero to either driver property to request native behaviour.
 namespace IntelScheduler {
+	constexpr bool warnPreserve(bool keep, bool appleMode, bool kblOrCfl) {
+		return keep && !appleMode && kblOrCfl;
+	}
+
 	struct Plan {
 		unsigned scheduler;
 		bool forceWake;

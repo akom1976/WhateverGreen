@@ -41,7 +41,7 @@ PluginConfiguration ADDPR(config) {
 	[]() {
 		const auto mode = lilu.getRunMode();
 		const bool noRecovery = checkKernelArgument("-wegnorec");
-		DBGLOG("weg", "boot mode=0x%x wegnorec=%d", mode, noRecovery);
+		DBGLOG("weg", "Tahoe fork phase 11 boot mode=0x%x wegnorec=%d", mode, noRecovery);
 		if (WegBootPolicy::skipInit(noRecovery, mode)) {
 			SYSLOG("weg", "-wegnorec: installer or recovery detected, WhateverGreen stays inactive");
 			return;

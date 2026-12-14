@@ -59,3 +59,8 @@ constexpr bool rejectsFailedWrite(unsigned failAt) {
 static_assert(checkPlans());
 static_assert(rejectsFailedWrite(1));
 static_assert(rejectsFailedWrite(2));
+
+static_assert(IntelScheduler::warnPreserve(true, false, true));
+static_assert(!IntelScheduler::warnPreserve(false, false, true));
+static_assert(!IntelScheduler::warnPreserve(true, true, true));
+static_assert(!IntelScheduler::warnPreserve(true, false, false));

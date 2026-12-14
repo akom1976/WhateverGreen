@@ -283,8 +283,11 @@ IOReturn RAD::wrapAMDRadeonX6000AmdRadeonFramebufferGetAttribute(IOService *fram
 	IOReturn ret = FunctionCast(wrapAMDRadeonX6000AmdRadeonFramebufferGetAttribute, callbackRAD->orgAMDRadeonX6000AmdRadeonFramebufferGetAttribute)(framebuffer, connectIndex, attribute, value);
 	if (attribute == (UInt32)'bklt' && value && framebuffer && callbackRAD->pwmHooksReady &&
 		framebuffer == callbackRAD->pwmFramebuffer && connectIndex == callbackRAD->pwmConnection) {
+		DBGLOG("rad", "Navi PWM cached read connection=%u", static_cast<unsigned>(connectIndex));
 		*value = callbackRAD->curPwmBacklightLvl;
 		ret = kIOReturnSuccess;
+	} else if (attribute == (UInt32)'bklt' && callbackRAD->pwmHooksReady) {
+		DBGLOG("rad", "Navi PWM driver read connection=%u status=0x%x", static_cast<unsigned>(connectIndex), ret);
 	}
 	return ret;
 }
@@ -328,23 +331,25 @@ bool RAD::processKext(KernelPatcher &patcher, size_t index, mach_vm_address_t ad
 			   static_cast<unsigned>(getKernelVersion()), static_cast<unsigned>(getKernelMinorVersion()),
 			   static_cast<unsigned>(lilu.getRunMode()), useCustomAgdpDecision, forceVesaMode, dviSingleLink);
 		processConnectorOverrides(patcher, address, size, true);
-		DBGLOG("rad", "AMDSupport originals start=%d getV1=%d getV2=%d translateV1=%d translateV2=%d error=%d",
+		DBGLOG("rad", "AMDSupport originals start=%d getV1=%d getV2=%d translateV1=%d translateV2=%d",
 			   orgATIControllerStart != 0, orgGetConnectorsInfoV1 != 0, orgGetConnectorsInfoV2 != 0,
-			   orgTranslateAtomConnectorInfoV1 != 0, orgTranslateAtomConnectorInfoV2 != 0, patcher.getError());
+			   orgTranslateAtomConnectorInfoV1 != 0, orgTranslateAtomConnectorInfoV2 != 0);
 
 		if (useCustomAgdpDecision) {
 			KernelPatcher::RouteRequest request("__ZN16AtiDeviceControl16notifyLinkChangeE31kAGDCRegisterLinkControlEvent_tmj", wrapNotifyLinkChange, orgNotifyLinkChange);
-			if (!patcher.routeMultiple(index, &request, 1, address, size))
+			const bool routed = patcher.routeMultiple(index, &request, 1, address, size);
+			if (!routed)
 				SYSLOG("rad", "failed to route AtiDeviceControl::notifyLinkChange, custom AGDP decision is not active");
-			DBGLOG("rad", "AMDSupport notifyLinkChange error=%d", patcher.getError());
+			DBGLOG("rad", "AMDSupport notifyLinkChange routed=%d", routed);
 		}
 
 		if (getKernelVersion() > KernelVersion::Mojave ||
 			(getKernelVersion() == KernelVersion::Mojave && getKernelMinorVersion() >= 5)) {
 			KernelPatcher::RouteRequest request("__ZN13ATIController8TestVRAME13PCI_REG_INDEXb", doNotTestVram);
-			if (!patcher.routeMultiple(index, &request, 1, address, size))
+			const bool routed = patcher.routeMultiple(index, &request, 1, address, size);
+			if (!routed)
 				SYSLOG("rad", "failed to route ATIController::TestVRAM");
-			DBGLOG("rad", "AMDSupport TestVRAM error=%d", patcher.getError());
+			DBGLOG("rad", "AMDSupport TestVRAM routed=%d", routed);
 		}
 
 		return true;
@@ -683,7 +688,8 @@ void RAD::applyPropertyFixes(IOService *service, uint32_t connectorNum) {
 		// Starting with 10.13.2 this is important to fix sleep issues due to enforced 6 screens
 		if (!service->getProperty("CFG,CFG_FB_LIMIT")) {
 			DBGLOG("rad", "setting fb limit to %u", connectorNum);
-			service->setProperty("CFG_FB_LIMIT", connectorNum, 32);
+			if (!service->setProperty("CFG_FB_LIMIT", connectorNum, 32))
+				SYSLOG("rad", "failed to set CFG_FB_LIMIT to %u", connectorNum);
 		}
 
 		// In the past we set CFG_USE_AGDC to false, which caused visual glitches and broken multimonitor support.
@@ -694,8 +700,11 @@ void RAD::applyPropertyFixes(IOService *service, uint32_t connectorNum) {
 void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gettable, IOService *ctrl, RADConnectors::Connector *connectors, uint8_t *sz, uint8_t inputCount) {
 	if (!ctrl || !connectors || !sz)
 		return;
-	if (inputCount && *sz > inputCount) {
-		DBGLOG("rad", "AMDSupport detected count %u exceeds input %u, skipping overrides", *sz, inputCount);
+	DBGLOG("rad", "AMDSupport connectors input=%u detected=%u", inputCount, *sz);
+	if (!RadPolicy::tableAccessible(inputCount, *sz)) {
+		// The driver returned success. Keep its scalar count without walking the table.
+		SYSLOG("rad", "AMDSupport detected count %u exceeds input %u, skipping table access", *sz, inputCount);
+		applyPropertyFixes(ctrl, *sz);
 		return;
 	}
 
@@ -706,7 +715,7 @@ void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gett
 
 	// Check if the user wants to override automatically detected connectors
 	auto cons = ctrl->getProperty("connectors");
-	DBGLOG("rad", "AMDSupport connectors input=%u property=%d atom=%d", *sz, cons != nullptr, atomutils != nullptr);
+	DBGLOG("rad", "AMDSupport connectors property=%d atom=%d", cons != nullptr, atomutils != nullptr);
 	if (cons) {
 		auto consData = OSDynamicCast(OSData, cons);
 		if (consData) {
@@ -715,8 +724,10 @@ void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gett
 
 			uint32_t requested = *sz;
 			auto countData = ctrl->getProperty("connector-count");
-			if (countData && !WIOKit::getOSDataValue(countData, "connector-count", requested))
+			if (countData && !WIOKit::getOSDataValue(countData, "connector-count", requested)) {
+				DBGLOG("rad", "AMDSupport invalid connector-count property");
 				return;
+			}
 
 			DBGLOG("rad", "AMDSupport connectors requested=%u original=%u input=%u", requested, *sz, inputCount);
 			if (!consPtr || !RadPolicy::acceptsCount(requested, inputCount, *sz) ||

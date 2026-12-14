@@ -20,8 +20,9 @@ what happened in the installer. Remove identifying information before sharing.
 | --- | --- |
 | begin | Darwin version and Lilu mode bits (1 normal, 2 installer/recovery, 4 safe). Record the real boot phase separately, especially during OTA. AGDP, VESA and DVI indicate requested options. |
 | originals | Nonzero saved original addresses after the connector routing batch. These flags do not prove a wrapper ran. No addresses are printed. |
-| error | Patcher error at the sampling point. It may reflect previous work or have been cleared. Zero is not proof of success. |
-| input / property / atom | Incoming count, presence of the connectors property and presence of an ATOM context. The shared helper can also run on legacy drivers. |
+| routed | Boolean result of the individual notifyLinkChange or TestVRAM routing request. |
+| input / detected | Count before and after the original call. Logged before the table guard. |
+| property / atom | presence of the connectors property and presence of an ATOM context. The shared helper can also run on legacy drivers. |
 | requested / original | Raw connector-count before conversion to the driver's byte-sized count. A request is not proof of a successful copy. Check the existing installed or invalid-size message. |
 | priority entries / output | Priority list length used by the driver path and final count. Neither measures active displays. |
 
@@ -102,8 +103,16 @@ The incoming count is treated as an upper bound, following the fork.
 This is an assumption about the Apple driver interface, not a measured
 allocation size. Compare input and detected counts on each target GPU.
 When input is zero, the detected count limits the override. If detection
-exceeds a nonzero input, WEG skips connector processing for that call,
-including automatic framebuffer limits and priorities.
+exceeds a nonzero input, WEG logs the mismatch even in RELEASE and skips
+all table access, including priority changes and overrides. The automatic
+CFG_FB_LIMIT update still uses the returned count when applicable. Check
+the provider in IORegistry and look for a failed property write in the log.
+An existing CFG,CFG_FB_LIMIT override still takes precedence.
+A mismatched table will have no requested or output record.
+
+For Navi PWM, correlate panel init with driver read and cached read messages.
+After wake, reads use the driver until a fresh brightness write associates
+the cache with the framebuffer and connection. Record any visible jump.
 
 An explicit count must be a four-byte value from 1 through 255. Without it
 the detected count applies. The data must contain exactly that many 16-byte

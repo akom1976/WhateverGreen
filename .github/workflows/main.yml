@@ -44,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           for variant in DEBUG RELEASE; do
-            archives=(build/*/WhateverGreen-*-"$variant".zip)
+            archives=(build/*/WhateverGreen-*-Tahoe-dev-"$(git rev-parse --short=7 HEAD)"-"$variant".zip)
             test "${#archives[@]}" -eq 1
             unzip -tq "${archives[0]}" WhateverGreen.kext/Contents/MacOS/WhateverGreen WhateverGreen.kext/Contents/Info.plist
             shasum -a 256 "${archives[0]}"

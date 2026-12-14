@@ -1,6 +1,8 @@
  WhateverGreen Changelog
 =======================
 #### v1.7.2
+- Tahoe fork phase 11: keep automatic framebuffer limits on connector count mismatches while skipping table access. Log routing outcomes, count pairs and Navi PWM read sources.
+- Warn about experimental scheduler preservation on Kaby Lake and Coffee Lake. Identify development archives by Git revision.
 - Add opt-in Tahoe Intel scheduler preservation (`-igfxkeepsched`), independent ForceWake workaround opt-out (`-igfxnofwake`) and IGSched debug logs.
 - Publish Intel Development settings only when all requested changes have been staged successfully.
 - Preflight Intel BLT probes before applying changes. On Tahoe Darwin 25.6+, fall back to BLR on KBL/CFL probe failure before any BLT writes (acidanthera/bugtracker#2560).

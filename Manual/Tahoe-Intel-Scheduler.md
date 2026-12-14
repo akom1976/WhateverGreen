@@ -6,6 +6,13 @@ Both are optional. Keep an independent working boot option. Preserving
 driver defaults can reintroduce hangs or wake problems on systems that
 need WEG's usual workarounds.
 
+**Kaby Lake and Coffee Lake:** preserving the scheduler can hang boot or
+wake when WEG would normally override it, including on headless systems.
+WEG logs a warning for these CPUs outside Apple firmware mode. This warning
+does not block the experiment. Do not force igfxfw=2 as a precaution.
+[Issue 748](https://github.com/acidanthera/bugtracker/issues/748) describes
+a laptop wake problem. It does not establish a cause for desktop panics.
+
 | Boot arguments | GraphicsSchedulerSelect | WEG ForceWake workaround |
 | --- | --- | --- |
 | Neither | Existing firmware policy | Existing platform policy |
@@ -56,9 +63,9 @@ ioreg -r -c IntelAccelerator -d 1 -l -w0 | grep '"Development"'
 ## Comparison
 
 First collect a baseline on a working EFI. On a separate test EFI compare
-the same DEBUG build with neither switch, scheduler preservation alone,
-both switches, then ForceWake opt-out alone. This order changes one switch
-per step. Keep hardware, SMBIOS, display settings, Lilu and other arguments
+the same DEBUG build with neither switch, then ForceWake opt-out alone.
+Return to the baseline before testing scheduler preservation alone last.
+Only consider a combined trial if both isolated runs were stable. Keep hardware, SMBIOS, display settings, Lilu and other arguments
 fixed. Record boot build, time to login, Development values, H.264 and HEVC
 results, and sleep/wake separately. Stop at the first new panic or loss of
 display and restore the working boot option. Do not assume the tests below

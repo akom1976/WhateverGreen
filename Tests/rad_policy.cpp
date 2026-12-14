@@ -65,3 +65,9 @@ static_assert(!RadPolicy::needsTimingFallback(true, 1));
 static_assert(!RadPolicy::needsTimingFallback(true, 2));
 static_assert(!RadPolicy::needsTimingFallback(true, 3));
 static_assert(RadPolicy::needsTimingFallback(true, 4));
+
+static_assert(RadPolicy::tableAccessible(0, 4));
+static_assert(RadPolicy::tableAccessible(4, 4));
+static_assert(RadPolicy::tableAccessible(4, 2));
+static_assert(!RadPolicy::tableAccessible(2, 4));
+static_assert(!RadPolicy::tableAccessible(254, 255));
