@@ -263,9 +263,8 @@ The automatic native AGDP selection only covers the tested Gigabyte
 Sapphire boards were removed in RC3: they were never validated on hardware.
 
 If another Navi 23 board shows a black screen on Tahoe with an iMac20,2
-SMBIOS, add `agdpmod=ignore` (or the `agdpmod` device property set to
-`ignore`). It has the same effect as the native selection, works with any
-board and SMBIOS, and is documented upstream. Explicit `agdpmod` values,
+SMBIOS, try a separate test EFI with `agdpmod=ignore` (or the `agdpmod` device property set to
+`ignore`). This disables WEG AGDP patches. Display recovery on other boards remains unverified. Explicit `agdpmod` values,
 including `detect`, always take precedence over the automatic selection.
 
 Report the board's subsystem pair, OS build, ports and three sleep/wake

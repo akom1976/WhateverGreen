@@ -25,13 +25,10 @@ refuse a project where they differ.
 1. Push the candidate commit to `tahoe-dev` and wait for a green CI run.
 2. Download the `WhateverGreen-<sha>` artifact of that run. Check
    `SHA256SUMS.txt`, `BUILDS.txt` and `TOOLCHAIN.txt`.
-3. Test exactly those ZIPs on hardware. Do not test a local build.
-4. Create the release with the tag printed by `tahoe_version.py`, on the same
-   commit. CI rebuilds it, checks the tag and attaches the ZIPs and manifests.
-5. Compare the UUIDs in the release's `BUILDS.txt` with the tested ones. The
-   CI toolchain is pinned (Xcode 26.6, MacKernelSDK and Lilu by hash), so they
-   should match. If they do not, publish the tested artifact from step 2
-   instead and note the mismatch.
-
-A local build is still useful for development. Use Xcode 26.6 to stay close
-to CI, but do not publish it.
+3. Test the exact RELEASE from the push run. Record the loaded UUID and
+   the ZIP SHA256. Keep DEBUG labelled as untested unless tested separately.
+4. Create a draft prerelease at the same commit with the tag printed by
+   tahoe_version.py. Upload both original CI ZIPs and all three manifests.
+5. Verify the SHA256 of each uploaded asset against the downloaded files
+   before publishing. Retain the run URL. Never replace the tested files
+   with a subsequent rebuild, even with the same Xcode version.

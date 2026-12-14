@@ -7,6 +7,9 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 env:
   PROJECT_TYPE: KEXT
   DEVELOPER_DIR: /Applications/Xcode_26.6.0.app/Contents/Developer
@@ -15,8 +18,6 @@ jobs:
   build:
     name: Build
     runs-on: macos-26-intel
-    permissions:
-      contents: write
     env:
       JOB_TYPE: BUILD
     steps:
@@ -54,17 +55,11 @@ jobs:
           if-no-files-found: error
           path: dist/
 
-      # The release carries the CI-built files, never a local build, so the
-      # published RELEASE is reproducible from this run (see Manual/Tahoe-Release.md).
-      - name: Attach CI build to release
+      - name: Check published tag without replacing tested assets
         if: github.event_name == 'release'
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: |
-          expected=$(python3 -I Tools/tahoe_version.py . tag)
-          test "$TAG" = "$expected" || { echo "Tag $TAG does not match project version $expected"; exit 1; }
-          gh release upload "$TAG" dist/*.zip dist/SHA256SUMS.txt dist/BUILDS.txt dist/TOOLCHAIN.txt --clobber
+        run: test "$TAG" = "$(python3 -I Tools/tahoe_version.py . tag)"
 
   analyze-clang:
     name: Analyze Clang
