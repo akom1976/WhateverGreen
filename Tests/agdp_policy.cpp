@@ -6,7 +6,12 @@ static_assert(candidate(true, true, 6, true, 1));
 static_assert(!candidate(false, true, 6, true, 1)); // explicit detect
 static_assert(!candidate(true, false, 6, true, 1));
 static_assert(!candidate(true, true, 5, true, 1));
-static_assert(!candidate(true, true, 7, true, 1));
+static_assert(candidate(true, true, 7, true, 1));
+static_assert(candidate(true, true, 12, true, 1));
+static_assert(!candidate(true, false, 7, true, 1));
+static_assert(!candidate(false, true, 7, true, 1));
+static_assert(!candidate(true, true, 7, false, 1));
+static_assert(!candidate(true, true, 7, true, 2));
 static_assert(!candidate(true, true, 6, false, 1));
 static_assert(!candidate(true, true, 6, true, 0));
 static_assert(!candidate(true, true, 6, true, 2));

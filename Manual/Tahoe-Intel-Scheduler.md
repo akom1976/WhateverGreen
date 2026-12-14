@@ -8,15 +8,14 @@ need WEG's usual workarounds.
 
 **Kaby Lake and Coffee Lake:** preserving the scheduler can hang boot or
 wake when WEG would normally override it, including on headless systems.
-WEG logs a warning for these CPUs outside Apple firmware mode. This warning
-does not block the experiment. Do not force igfxfw=2 as a precaution.
+RC1 only warns. RC2 ignores `-igfxkeepsched` on these CPUs outside Apple firmware mode. Do not force igfxfw=2 as a precaution.
 [Issue 748](https://github.com/acidanthera/bugtracker/issues/748) describes
 a laptop wake problem. It does not establish a cause for desktop panics.
 
 | Boot arguments | GraphicsSchedulerSelect | WEG ForceWake workaround |
 | --- | --- | --- |
 | Neither | Existing firmware policy | Existing platform policy |
-| `-igfxkeepsched` | Preserve driver value | Existing platform policy |
+| `-igfxkeepsched` | Preserve driver value subject to the RC2 guard | Existing platform policy |
 | `-igfxnofwake` | Existing firmware policy | Skip hook and preserve MultiForceWakeSelect |
 | Both | Preserve driver value | Skip hook and preserve MultiForceWakeSelect |
 
@@ -32,8 +31,7 @@ existing host path requests 5, the generic path requests 4 and the Apple
 path leaves the key alone. With automatic configuration WEG selects the
 Apple path for Apple firmware and the host path otherwise. The existing
 `igfxfw` boot argument takes precedence over the IGPU property.
-`-igfxkeepsched` suppresses the scheduler write regardless of the resolved
-mode. It does not force any firmware to load. Do not mix `igfxfw` changes
+`-igfxkeepsched` suppresses the scheduler write unless the RC2 guard applies. It does not force any firmware to load. Do not mix `igfxfw` changes
 into the first comparison. These properties alone cannot identify running
 firmware or prove a cause of a kernel panic.
 

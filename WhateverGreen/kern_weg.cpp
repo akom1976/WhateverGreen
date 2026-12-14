@@ -657,20 +657,28 @@ bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
 	DBGLOG("weg", "board is %s", boardId);
 	// Only the implicit default may change. Explicit detect keeps the
 	// previous detection path, even when supplied as a device property.
-	if (info->videoBuiltin && AgdpPolicy::candidate(graphicsDisplayPolicyMod == AGDP_DETECT,
-			getKernelVersion() == KernelVersion::Tahoe, getKernelMinorVersion(),
-			!strcmp(boardId, "Mac-AF89B6D9451A490B"), info->videoExternal.size())) {
+	const bool implicit = graphicsDisplayPolicyMod == AGDP_DETECT;
+	const bool tahoe = getKernelVersion() == KernelVersion::Tahoe;
+	const bool boardMatches = !strcmp(boardId, "Mac-AF89B6D9451A490B");
+	if (tahoe)
+		DBGLOG("weg", "AGDP RC2 minor=%u implicit=%d boardMatch=%d external=%u builtin=%d",
+			   static_cast<unsigned>(getKernelMinorVersion()), implicit, boardMatches,
+			   static_cast<unsigned>(info->videoExternal.size()), info->videoBuiltin != nullptr);
+	if (info->videoBuiltin && AgdpPolicy::candidate(implicit, tahoe, getKernelMinorVersion(),
+			boardMatches, info->videoExternal.size())) {
 		auto &card = info->videoExternal[0];
 		AgdpPolicy::Profile p {};
 		p.framebuffer = info->reportedFramebufferId;
-		if (card.video && card.vendor == WIOKit::VendorID::ATIAMD &&
+		const bool complete = card.video && card.vendor == WIOKit::VendorID::ATIAMD &&
 			WIOKit::getOSDataValue(card.video, "device-id", p.amdDevice) &&
 			WIOKit::getOSDataValue(card.video, "revision-id", p.revision) &&
 			WIOKit::getOSDataValue(card.video, "subsystem-vendor-id", p.subsystemVendor) &&
 			WIOKit::getOSDataValue(card.video, "subsystem-id", p.subsystem) &&
 			WIOKit::getOSDataValue(info->videoBuiltin, "vendor-id", p.intelVendor) &&
-			WIOKit::getOSDataValue(info->videoBuiltin, "device-id", p.intelDevice) &&
-			AgdpPolicy::useNative(p)) {
+			WIOKit::getOSDataValue(info->videoBuiltin, "device-id", p.intelDevice);
+		DBGLOG("weg", "AGDP RC2 complete=%d AMD=%04x rev=%02x sub=%04x:%04x IGPU=%04x:%04x fb=%08x",
+			   complete, p.amdDevice, p.revision, p.subsystemVendor, p.subsystem, p.intelVendor, p.intelDevice, p.framebuffer);
+		if (complete && AgdpPolicy::useNative(p)) {
 			SYSLOG("weg", "AGDP native policy selected for Tahoe Navi 23 with headless UHD 630");
 			return false;
 		}

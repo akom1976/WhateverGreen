@@ -10,7 +10,7 @@ namespace AgdpPolicy {
 
 	constexpr bool candidate(bool implicit, bool tahoe, unsigned minor, bool boardMatches,
 							 unsigned long externalCount) {
-		return implicit && tahoe && minor == 6 && boardMatches && externalCount == 1;
+		return implicit && tahoe && minor >= 6 && boardMatches && externalCount == 1;
 	}
 
 	constexpr bool useNative(Profile p) {

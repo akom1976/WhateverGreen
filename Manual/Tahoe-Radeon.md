@@ -166,6 +166,11 @@ by applbkl=3 are separate and unchanged.
 
 ## Native AGDP on Darwin 25.6
 
+RC2 keeps the hardware checks below and accepts Darwin 25 minor versions
+from 6 onward. Darwin 26 is excluded. This is a policy change only.
+Later kernels still need a FileVault display test. The results below
+describe the original profile.
+
 On build 25G342, both trials with automatic AGDP lost video after FileVault
 unlock. Both trials with `agdpmod=ignore` reached the desktop, with and
 without `-radnosupport`. This comparison does not isolate a single AGDP patch.

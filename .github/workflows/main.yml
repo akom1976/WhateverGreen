@@ -9,6 +9,7 @@ on:
 
 env:
   PROJECT_TYPE: KEXT
+  DEVELOPER_DIR: /Applications/Xcode_26.6.0.app/Contents/Developer
 
 jobs:
   build:
@@ -17,17 +18,14 @@ jobs:
     env:
       JOB_TYPE: BUILD
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: acidanthera/MacKernelSDK
           path: MacKernelSDK
-      - name: CI Bootstrap
-        run: |
-          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/ci-bootstrap.sh) && eval "$src" || exit 1
-      - name: Lilu Bootstrap
-        run: |
-          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/Lilu/master/Lilu/Scripts/bootstrap.sh) && eval "$src" || exit 1
+          ref: 3f750085caa17ec3a7880f11c11bf4f48cd6a164
+      - name: Verify Lilu 1.7.2 SDK
+        run: bash Tools/ci_lilu.sh
 
       - name: Check Radeon routing and Intel backlight and scheduler policies
         run: clang++ -std=c++17 -Wall -Wextra -Werror -fsyntax-only Tests/agdp_policy.cpp Tests/rad_policy.cpp Tests/igfx_blt_policy.cpp Tests/igfx_scheduler.cpp
@@ -40,31 +38,19 @@ jobs:
       - run: xcodebuild -jobs 1 -configuration Release
 
       - name: Verify Debug and Release archives
-        shell: bash
         run: |
-          set -euo pipefail
-          for variant in DEBUG RELEASE; do
-            archives=(build/*/WhateverGreen-*-Tahoe-dev-"$(git rev-parse --short=7 HEAD)"-"$variant".zip)
-            test "${#archives[@]}" -eq 1
-            unzip -tq "${archives[0]}" WhateverGreen.kext/Contents/MacOS/WhateverGreen WhateverGreen.kext/Contents/Info.plist
-            shasum -a 256 "${archives[0]}"
-          done
+          python3 Tools/verify_tahoe.py build dist
+          xcodebuild -version > dist/TOOLCHAIN.txt
+          sw_vers >> dist/TOOLCHAIN.txt
+          (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 
-      - name: Upload to Artifacts
-        uses: actions/upload-artifact@v4
+      # Test these exact files before attaching the RELEASE ZIP to a release.
+      - name: Upload verified candidates
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: WhateverGreen-${{ github.sha }}
           if-no-files-found: error
-          path: build/*/*.zip
-      - name: Upload to Release
-        # RC1 uses the hardware-tested binary and its own checksum.
-        if: github.event_name == 'release' && github.event.release.tag_name != '1.7.2-Tahoe-RC1'
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: build/*/*.zip
-          tag: ${{ github.ref }}
-          file_glob: true
+          path: dist/
 
   analyze-clang:
     name: Analyze Clang
@@ -72,17 +58,14 @@ jobs:
     env:
       JOB_TYPE: ANALYZE
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: acidanthera/MacKernelSDK
           path: MacKernelSDK
-      - name: CI Bootstrap
-        run: |
-          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/ci-bootstrap.sh) && eval "$src" || exit 1
-      - name: Lilu Bootstrap
-        run: |
-          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/Lilu/master/Lilu/Scripts/bootstrap.sh) && eval "$src" || exit 1
+          ref: 3f750085caa17ec3a7880f11c11bf4f48cd6a164
+      - name: Verify Lilu 1.7.2 SDK
+        run: bash Tools/ci_lilu.sh
 
       - run: xcodebuild analyze -quiet -scheme WhateverGreen -configuration Debug CLANG_ANALYZER_OUTPUT=plist-html CLANG_ANALYZER_OUTPUT_DIR="$(pwd)/clang-analyze" && [ "$(find clang-analyze -name "*.html")" = "" ]
       - run: xcodebuild analyze -quiet -scheme WhateverGreen -configuration Release CLANG_ANALYZER_OUTPUT=plist-html CLANG_ANALYZER_OUTPUT_DIR="$(pwd)/clang-analyze" && [ "$(find clang-analyze -name "*.html")" = "" ]
@@ -94,21 +77,18 @@ jobs:
       JOB_TYPE: COVERITY
     if: github.repository_owner == 'acidanthera' && github.event_name != 'pull_request'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: acidanthera/MacKernelSDK
           path: MacKernelSDK
-      - name: CI Bootstrap
-        run: |
-          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/ci-bootstrap.sh) && eval "$src" || exit 1
-      - name: Lilu Bootstrap
-        run: |
-          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/Lilu/master/Lilu/Scripts/bootstrap.sh) && eval "$src" || exit 1
+          ref: 3f750085caa17ec3a7880f11c11bf4f48cd6a164
+      - name: Verify Lilu 1.7.2 SDK
+        run: bash Tools/ci_lilu.sh
 
       - name: Run Coverity
         run: |
-          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/coverity/covstrap.sh) && eval "$src" || exit 1
+          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/020b14fa68a9825642e0c0fb643c2963bd679ae3/coverity/covstrap.sh) && eval "$src" || exit 1
         env:
           COVERITY_SCAN_TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}
           COVERITY_SCAN_EMAIL: ${{ secrets.COVERITY_SCAN_EMAIL }}

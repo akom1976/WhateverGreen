@@ -60,7 +60,22 @@ static_assert(checkPlans());
 static_assert(rejectsFailedWrite(1));
 static_assert(rejectsFailedWrite(2));
 
-static_assert(IntelScheduler::warnPreserve(true, false, true));
-static_assert(!IntelScheduler::warnPreserve(false, false, true));
-static_assert(!IntelScheduler::warnPreserve(true, true, true));
-static_assert(!IntelScheduler::warnPreserve(true, false, false));
+static_assert(IntelScheduler::blockPreserve(true, false, true));
+static_assert(!IntelScheduler::blockPreserve(false, false, true));
+static_assert(!IntelScheduler::blockPreserve(true, true, true));
+static_assert(!IntelScheduler::blockPreserve(true, false, false));
+
+constexpr bool protectedPlans() {
+	for (unsigned fw = 0; fw < 3; ++fw) {
+		for (unsigned flags = 0; flags < 8; ++flags) {
+			const bool requested = flags & 1, guarded = flags & 2, native = flags & 4;
+			const bool blocked = IntelScheduler::blockPreserve(requested, fw == 2, guarded);
+			const auto plan = IntelScheduler::select(true, requested && !blocked, native, fw == 2, fw == 1, true, true);
+			const unsigned expected = fw == 2 || (requested && !guarded) ? 0 : fw == 1 ? 4 : 5;
+			if (plan.scheduler != expected || plan.forceWake == native)
+				return false;
+		}
+	}
+	return true;
+}
+static_assert(protectedPlans());

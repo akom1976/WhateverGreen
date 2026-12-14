@@ -1,5 +1,10 @@
  WhateverGreen Changelog
 =======================
+#### Tahoe RC2 development
+- Keep the validated hardware profile on Darwin 25.6 and later 25.x kernels and log AGDP inputs in DEBUG.
+- Ignore scheduler preservation on Kaby/Coffee Lake outside Apple firmware mode.
+- Identify builds as 1.7.2b2, pin CI dependencies and verify ZIP contents and checksums.
+
 #### 1.7.2-Tahoe-RC1 · 2026-12-14
 
 - [Release notes and limitations](Manual/Tahoe-RC1.md). Source b4d9b0a, bundle version 1.7.2.
