@@ -1,4 +1,3 @@
-#include <initializer_list>
 #include "../WhateverGreen/kern_agdp_policy.hpp"
 
 using namespace AgdpPolicy;
@@ -35,28 +34,16 @@ static_assert(rejectsChange(&Profile::intelVendor));
 static_assert(rejectsChange(&Profile::intelDevice));
 static_assert(rejectsChange(&Profile::framebuffer));
 
-constexpr bool trialBoard(unsigned vendor, unsigned device, bool expected) {
+// Untested boards, including the former -wegagdpxt candidates, keep upstream detection.
+constexpr bool otherBoard(unsigned vendor, unsigned device) {
 	auto p = tested;
 	p.subsystemVendor = vendor;
 	p.subsystem = device;
-	if (useNative(p) || useNative(p, true) != expected)
-		return false;
-	for (auto field : {&Profile::amdDevice, &Profile::revision, &Profile::intelVendor,
-			&Profile::intelDevice, &Profile::framebuffer}) {
-		auto changed = p;
-		changed.*field ^= 1;
-		if (useNative(changed, true))
-			return false;
-	}
-	return true;
+	return !useNative(p);
 }
 
-static_assert(useNative(tested, true));
-static_assert(trialBoard(0x1462, 0x5021, true));
-static_assert(trialBoard(0x148C, 0x2412, true));
-static_assert(trialBoard(0x1DA2, 0x448E, true));
-static_assert(trialBoard(0x1462, 0x5022, false)); // MSI non-XT
-static_assert(trialBoard(0x1849, 0x5218, false)); // ASRock non-XT
-static_assert(trialBoard(0x1462, 0x2412, false)); // mixed pair
-static_assert(trialBoard(0, 0, false));
-static_assert(trialBoard(0xFFFF, 0xFFFF, false));
+static_assert(otherBoard(0x1462, 0x5021)); // MSI MECH 2X XT
+static_assert(otherBoard(0x148C, 0x2412)); // PowerColor Red Devil XT
+static_assert(otherBoard(0x1DA2, 0x448E)); // Sapphire Pulse XT
+static_assert(otherBoard(0, 0));
+static_assert(otherBoard(0xFFFF, 0xFFFF));

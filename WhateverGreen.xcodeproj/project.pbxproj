@@ -636,6 +636,7 @@
 				GCC_GENERATE_DEBUGGING_SYMBOLS = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"MODULE_VERSION=$(MODULE_VERSION)",
+					"TAHOE_RC=$(TAHOE_RC)",
 					"PRODUCT_NAME=$(PRODUCT_NAME)",
 					"APPLE_KEXT_ASSERTIONS=1",
 					"$(inherited)",
@@ -651,6 +652,7 @@
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				MODULE_VERSION = 1.7.2;
+				TAHOE_RC = 3;
 				CODE_SIGNING_ALLOWED = NO;
 				OTHER_CFLAGS = (
 					"-fmacro-prefix-map=$(PROJECT_DIR)=.",
@@ -689,6 +691,7 @@
 				GCC_GENERATE_DEBUGGING_SYMBOLS = YES;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"MODULE_VERSION=$(MODULE_VERSION)",
+					"TAHOE_RC=$(TAHOE_RC)",
 					"PRODUCT_NAME=$(PRODUCT_NAME)",
 				);
 				HEADER_SEARCH_PATHS = "${PROJECT_DIR}/Lilu.kext/Contents/Resources";
@@ -703,6 +706,7 @@
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				MODULE_VERSION = 1.7.2;
+				TAHOE_RC = 3;
 				CODE_SIGNING_ALLOWED = NO;
 				OTHER_CFLAGS = (
 					"-fmacro-prefix-map=$(PROJECT_DIR)=.",
@@ -831,6 +835,7 @@
 				GCC_GENERATE_DEBUGGING_SYMBOLS = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"MODULE_VERSION=$(MODULE_VERSION)",
+					"TAHOE_RC=$(TAHOE_RC)",
 					"APPLE_KEXT_ASSERTIONS=1",
 					"PRODUCT_NAME=$(PRODUCT_NAME)",
 					"$(inherited)",
@@ -846,6 +851,7 @@
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				MODULE_VERSION = 1.7.2;
+				TAHOE_RC = 3;
 				CODE_SIGNING_ALLOWED = NO;
 				OTHER_CFLAGS = (
 					"-fmacro-prefix-map=$(PROJECT_DIR)=.",

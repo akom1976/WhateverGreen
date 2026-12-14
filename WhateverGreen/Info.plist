@@ -21,7 +21,7 @@
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
-	<string>$(MODULE_VERSION)b2</string>
+	<string>$(MODULE_VERSION)b$(TAHOE_RC)</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>as.vit9696.WhateverGreen</key>
