@@ -32,10 +32,22 @@ jobs:
       - run: xcodebuild -jobs 1 -configuration Debug
       - run: xcodebuild -jobs 1 -configuration Release
 
+      - name: Verify Debug and Release archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variant in DEBUG RELEASE; do
+            archives=(build/*/WhateverGreen-*-"$variant".zip)
+            test "${#archives[@]}" -eq 1
+            unzip -tq "${archives[0]}" WhateverGreen.kext/Contents/MacOS/WhateverGreen WhateverGreen.kext/Contents/Info.plist
+            shasum -a 256 "${archives[0]}"
+          done
+
       - name: Upload to Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Artifacts
+          name: WhateverGreen-${{ github.sha }}
+          if-no-files-found: error
           path: build/*/*.zip
       - name: Upload to Release
         if: github.event_name == 'release'
