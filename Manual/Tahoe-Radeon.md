@@ -134,7 +134,7 @@ firmware or invalid EFI properties are needed for hardware checks.
 
 Compare against 4a9d40d with the same Lilu version, OS build, SMBIOS,
 ports, cables and display settings. These diagnostics do not add support
-for new PCI IDs. The AGDP auto-selection rules remain unchanged.
+for new PCI IDs. See the narrow AGDP exception below.
 
 | Setup | Check | Expected evidence |
 | --- | --- | --- |
@@ -163,3 +163,25 @@ panel. It does not provide external monitor brightness control or establish
 RX 6000 internal panel compatibility. With incomplete framebuffer hooks the
 wrappers defer to the driver. Other AppleBacklight and MCCS patches selected
 by applbkl=3 are separate and unchanged.
+
+## Native AGDP on Darwin 25.6
+
+On build 25G342, both trials with automatic AGDP lost video after FileVault
+unlock. Both trials with `agdpmod=ignore` reached the desktop, with and
+without `-radnosupport`. This comparison does not isolate a single AGDP patch.
+
+The phase 13 candidate skips the default vit9696 and pikera pair only for
+Darwin 25.6, board Mac-AF89B6D9451A490B, one external GPU (AMD 1002:73FF,
+revision C1, subsystem 1458:2338), and built-in Intel 8086:3E98 reporting
+framebuffer 0x3E980003. IDs are read from registry properties. A missing
+or different ID retains previous detection. AMDSupport routing is independent.
+
+Boot arguments take priority over device properties. Explicit ignore, pikera,
+vit9696, cfgmap and detect retain previous behaviour. Explicit detect can
+reproduce the black screen. Keep a working Test D boot option available.
+
+Test E uses DEBUG with -wegdbg and no agdpmod argument or property.
+Look for "AGDP native policy selected" in kernel logs. Check the loaded
+UUID, display mode and AGDC registration. Missing early logs alone cannot
+establish which branch ran. Sleep, wake and multi-display use require
+separate testing.

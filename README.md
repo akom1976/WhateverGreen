@@ -7,6 +7,10 @@ WhateverGreen
 
 #### Tahoe development fork
 
+On Darwin 25.6 the [tested iMac20,2 graphics profile](Manual/Tahoe-Radeon.md#native-agdp-on-darwin-256)
+keeps AppleGraphicsDevicePolicy unmodified by default. Explicit `agdpmod`
+settings retain precedence.
+
 Use Lilu 1.7.2 or newer before loading this build. Archives include
 `Tahoe-dev-<revision>` (`local` without Git, `-dirty` for tracked source or project edits). Bundle identity and
 version remain unchanged. Start with a separate test EFI and DEBUG
@@ -88,7 +92,7 @@ Read [FAQs](./Manual/) and avoid asking any questions. No support is provided fo
 
 | Boot argument 	  | DeviceProperties 	| Description 	|
 |---	|---	|---	  |
-| `agdpmod=ignore` 	| `agdpmod` property to external GPU 	| Disables AGDP patches (`vit9696,pikera` value is implicit default for external GPUs) 	|
+| `agdpmod=ignore` 	| `agdpmod` property to external GPU 	| Disables AGDP patches (`vit9696,pikera` value is usual automatic choice for eligible external GPUs) 	|
 | `agdpmod=pikera` 	| `agdpmod` property to external GPU 	| Replaces `board-id` with `board-ix` 	|
 | `agdpmod=vit9696` | `agdpmod` property to external GPU 	| Disable check for `board-id` 	|
 

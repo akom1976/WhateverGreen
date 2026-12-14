@@ -1,6 +1,7 @@
  WhateverGreen Changelog
 =======================
 #### v1.7.2
+- Tahoe fork phase 13: keep native AGDP for the tested Darwin 25.6 Navi 23 and headless UHD 630 profile when no explicit policy is selected.
 - Tahoe fork phase 11: keep automatic framebuffer limits on connector count mismatches while skipping table access. Log routing outcomes, count pairs and Navi PWM read sources.
 - Warn about experimental scheduler preservation on Kaby Lake and Coffee Lake. Identify development archives by Git revision.
 - Add opt-in Tahoe Intel scheduler preservation (`-igfxkeepsched`), independent ForceWake workaround opt-out (`-igfxnofwake`) and IGSched debug logs.

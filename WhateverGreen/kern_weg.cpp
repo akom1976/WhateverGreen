@@ -10,6 +10,7 @@
 #include <Headers/kern_iokit.hpp>
 #include <Headers/kern_cpu.hpp>
 #include "kern_weg.hpp"
+#include "kern_agdp_policy.hpp"
 
 #include <IOKit/graphics/IOFramebuffer.h>
 
@@ -654,6 +655,27 @@ bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
 	// We do not need AGDC patches on compatible devices.
 	auto boardId = BaseDeviceInfo::get().boardIdentifier;
 	DBGLOG("weg", "board is %s", boardId);
+	// Only the implicit default may change. Explicit detect keeps the
+	// previous detection path, even when supplied as a device property.
+	if (info->videoBuiltin && AgdpPolicy::candidate(graphicsDisplayPolicyMod == AGDP_DETECT,
+			getKernelVersion() == KernelVersion::Tahoe, getKernelMinorVersion(),
+			!strcmp(boardId, "Mac-AF89B6D9451A490B"), info->videoExternal.size())) {
+		auto &card = info->videoExternal[0];
+		AgdpPolicy::Profile p {};
+		p.framebuffer = info->reportedFramebufferId;
+		if (card.video && card.vendor == WIOKit::VendorID::ATIAMD &&
+			WIOKit::getOSDataValue(card.video, "device-id", p.amdDevice) &&
+			WIOKit::getOSDataValue(card.video, "revision-id", p.revision) &&
+			WIOKit::getOSDataValue(card.video, "subsystem-vendor-id", p.subsystemVendor) &&
+			WIOKit::getOSDataValue(card.video, "subsystem-id", p.subsystem) &&
+			WIOKit::getOSDataValue(info->videoBuiltin, "vendor-id", p.intelVendor) &&
+			WIOKit::getOSDataValue(info->videoBuiltin, "device-id", p.intelDevice) &&
+			AgdpPolicy::useNative(p)) {
+			SYSLOG("weg", "AGDP native policy selected for Tahoe Navi 23 with headless UHD 630");
+			return false;
+		}
+	}
+
 	const char *compatibleBoards[] {
 		"Mac-00BE6ED71E35EB86", // iMac13,1
 		"Mac-27ADBB7B4CEE8E61", // iMac14,2
