@@ -52,6 +52,7 @@ Read [FAQs](./Manual/) and avoid asking any questions. No support is provided fo
 | `-wegbeta` 		  | N/A 	| Enable WhateverGreen on unsupported macOS versions (26 and below are enabled by default) 	|
 | `-wegdbg` 		  | N/A 	| Enable debug printing (available in DEBUG binaries) 	|
 | `-wegoff` 		  | N/A 	| Disable WhateverGreen 	|
+| `-wegnorec` 		| N/A 	| Keep WhateverGreen inactive in the macOS installer and recovery 	|
 
 ##### Switch GPU
 
