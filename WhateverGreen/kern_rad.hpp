@@ -336,12 +336,12 @@ private:
 	bool disableSupportPatches {false};
 
 	/**
-	 *  At least one AMD GPU has a "connectors" device property
+	 *  At least one AMD GPU has a "connectors" or "connector-priority" device property
 	 */
 	bool hasConnectorOverrides {false};
 
 	/**
-	 *  Route only the AMDSupport functions needed by the active options (macOS 26+ by default, -radminsupport elsewhere)
+	 *  Route only the AMDSupport functions needed by explicit options (experimental, -radminsupport)
 	 */
 	bool minimalSupportRoutes {false};
 

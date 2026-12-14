@@ -121,11 +121,9 @@ void RAD::init(bool enableNavi10Bkl) {
 	// Emergency switch: leave AMDSupport untouched. Connector overrides and -radvesa will not work.
 	disableSupportPatches = checkKernelArgument("-radnosupport");
 
-	// macOS 26 packs AMDSupport much tighter, leaving very little room for Lilu address slots.
-	// Only route what the active options need there, to keep the number of patched functions low.
-	minimalSupportRoutes = getKernelVersion() >= KernelVersion::Tahoe || checkKernelArgument("-radminsupport");
-	if (checkKernelArgument("-radfullsupport"))
-		minimalSupportRoutes = false;
+	// Experimental: route only what explicit options need, to use fewer Lilu address slots.
+	// This also skips CFG_FB_LIMIT (sleep fix) and connector-priority when no connector option is set, so it is opt-in.
+	minimalSupportRoutes = checkKernelArgument("-radminsupport");
 
 	// To support overriding connectors and -radvesa mode we need to patch AMDSupport.
 	if (disableSupportPatches)
@@ -168,7 +166,8 @@ void RAD::processKernel(KernelPatcher &patcher, DeviceInfo *info) {
 			if (info->videoExternal[i].video->getProperty("enable-gva-support"))
 				enableGvaSupport = true;
 
-			if (info->videoExternal[i].video->getProperty("connectors"))
+			if (info->videoExternal[i].video->getProperty("connectors") ||
+				info->videoExternal[i].video->getProperty("connector-priority"))
 				hasConnectorOverrides = true;
 
 			// When injecting values into device properties one cannot specify boolean types.
