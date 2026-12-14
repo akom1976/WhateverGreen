@@ -202,20 +202,20 @@ void RAD::processKernel(KernelPatcher &patcher, DeviceInfo *info) {
 void RAD::updatePwmMaxBrightnessFromInternalDisplay() {
 	OSDictionary * matching = IOService::serviceMatching("AppleBacklightDisplay");
 	if (matching == nullptr) {
-		DBGLOG("igfx", "isRadeonX6000WiredToInternalDisplay null AppleBacklightDisplay");
+		DBGLOG("rad", "Navi PWM missing AppleBacklightDisplay");
 		return;
 	}
 	
 	OSIterator *iter = IOService::getMatchingServices(matching);
 	if (iter == nullptr) {
-		DBGLOG("igfx", "isRadeonX6000WiredToInternalDisplay null matching");
+		DBGLOG("rad", "Navi PWM missing matching");
 		matching->release();
 		return;
 	}
 	
 	IORegistryEntry* display = OSDynamicCast(IORegistryEntry, iter->getNextObject());
 	if (display == nullptr) {
-		DBGLOG("igfx", "isRadeonX6000WiredToInternalDisplay null display");
+		DBGLOG("rad", "Navi PWM missing display");
 		iter->release();
 		matching->release();
 		return;
@@ -223,7 +223,7 @@ void RAD::updatePwmMaxBrightnessFromInternalDisplay() {
 	
 	OSDictionary* iodispparm = OSDynamicCast(OSDictionary, display->getProperty("IODisplayParameters"));
 	if (iodispparm == nullptr) {
-		DBGLOG("igfx", "isRadeonX6000WiredToInternalDisplay null IODisplayParameters");
+		DBGLOG("rad", "Navi PWM missing IODisplayParameters");
 		iter->release();
 		matching->release();
 		return;
@@ -231,7 +231,7 @@ void RAD::updatePwmMaxBrightnessFromInternalDisplay() {
 	
 	OSDictionary* linearbri = OSDynamicCast(OSDictionary, iodispparm->getObject("linear-brightness"));
 	if (linearbri == nullptr) {
-		DBGLOG("igfx", "isRadeonX6000WiredToInternalDisplay null linear-brightness");
+		DBGLOG("rad", "Navi PWM missing linear-brightness");
 		iter->release();
 		matching->release();
 		return;
@@ -239,95 +239,76 @@ void RAD::updatePwmMaxBrightnessFromInternalDisplay() {
 	
 	OSNumber* maxbri = OSDynamicCast(OSNumber, linearbri->getObject("max"));
 	if (maxbri == nullptr) {
-		DBGLOG("igfx", "isRadeonX6000WiredToInternalDisplay null max");
+		DBGLOG("rad", "Navi PWM missing max");
 		iter->release();
 		matching->release();
 		return;
 	}
 
 	callbackRAD->maxPwmBacklightLvl = maxbri->unsigned32BitValue();
-	DBGLOG("igfx", "updatePwmMaxBrightnessFromInternalDisplay get max brightness: 0x%x", callbackRAD->maxPwmBacklightLvl);
+	DBGLOG("rad", "Navi PWM maximum: 0x%x", callbackRAD->maxPwmBacklightLvl);
 
 	iter->release();
 	matching->release();
 }
 
 uint32_t RAD::wrapDcePanelCntlHwInit(void *panel_cntl) {
+	if (!callbackRAD->pwmHooksReady)
+		return FunctionCast(wrapDcePanelCntlHwInit, callbackRAD->orgDcePanelCntlHwInit)(panel_cntl);
+
+	// Do not return a stale level across panel initialisation or wake.
+	callbackRAD->pwmFramebuffer = nullptr;
 	callbackRAD->panelCntlPtr = panel_cntl;
+	DBGLOG("rad", "Navi PWM panel init present=%d", panel_cntl != nullptr);
 	callbackRAD->updatePwmMaxBrightnessFromInternalDisplay(); // read max brightness value from IOReg
-	uint32_t ret = FunctionCast(wrapDcePanelCntlHwInit, callbackRAD->orgDcePanelCntlHwInit)(panel_cntl);
-	return ret;
+	return FunctionCast(wrapDcePanelCntlHwInit, callbackRAD->orgDcePanelCntlHwInit)(panel_cntl);
 }
 
 IOReturn RAD::wrapAMDRadeonX6000AmdRadeonFramebufferSetAttribute(IOService *framebuffer, IOIndex connectIndex, IOSelect attribute, uintptr_t value) {
 	IOReturn ret = FunctionCast(wrapAMDRadeonX6000AmdRadeonFramebufferSetAttribute, callbackRAD->orgAMDRadeonX6000AmdRadeonFramebufferSetAttribute)(framebuffer, connectIndex, attribute, value);
-	if (attribute != (UInt32)'bklt') {
+	const auto maximum = callbackRAD->maxPwmBacklightLvl;
+	auto panel = callbackRAD->panelCntlPtr;
+	if (attribute != (UInt32)'bklt' || !callbackRAD->pwmHooksReady || !maximum || !panel || !framebuffer)
 		return ret;
-	}
-	
-	if (callbackRAD->maxPwmBacklightLvl == 0) {
-		DBGLOG("igfx", "wrapAMDRadeonX6000AmdRadeonFramebufferSetAttribute zero maxPwmBacklightLvl");
-		return 0;
-	}
-	
-	if (callbackRAD->panelCntlPtr == nullptr) {
-		DBGLOG("igfx", "wrapAMDRadeonX6000AmdRadeonFramebufferSetAttribute null panel cntl");
-		return 0;
-	}
-	
-	if (callbackRAD->orgDceDriverSetBacklight == nullptr) {
-		DBGLOG("igfx", "wrapAMDRadeonX6000AmdRadeonFramebufferSetAttribute null orgDcLinkSetBacklightLevel");
-		return 0;
-	}
-	
-	// set the backlight of AMD navi10 driver
-	callbackRAD->curPwmBacklightLvl = (uint32_t)value;
-	uint32_t btlper = callbackRAD->curPwmBacklightLvl * 100 / callbackRAD->maxPwmBacklightLvl;
-	uint32_t pwmval = 0;
-	if (btlper >= 100) {
-		// This is from the dmcu_set_backlight_level function of Linux source
-		// ...
-		// if (backlight_pwm_u16_16 & 0x10000)
-		// 	   backlight_8_bit = 0xFF;
-		// else
-		// 	   backlight_8_bit = (backlight_pwm_u16_16 >> 8) & 0xFF;
-		// ...
-		// The max brightness should have 0x10000 bit set
-		pwmval = 0x1FF00;
-	} else {
-		pwmval = ((btlper * 0xFF) / 100) << 8U;
-	}
 
-	callbackRAD->orgDceDriverSetBacklight(callbackRAD->panelCntlPtr, pwmval);
-	return 0;
+	const auto pwm = RadPolicy::naviPwm(value, maximum);
+	callbackRAD->orgDceDriverSetBacklight(panel, pwm);
+	callbackRAD->curPwmBacklightLvl = value >= maximum ? maximum : static_cast<uint32_t>(value);
+	callbackRAD->pwmConnection = connectIndex;
+	callbackRAD->pwmFramebuffer = framebuffer;
+	return kIOReturnSuccess;
 }
 
 IOReturn RAD::wrapAMDRadeonX6000AmdRadeonFramebufferGetAttribute(IOService *framebuffer, IOIndex connectIndex, IOSelect attribute, uintptr_t * value) {
 	IOReturn ret = FunctionCast(wrapAMDRadeonX6000AmdRadeonFramebufferGetAttribute, callbackRAD->orgAMDRadeonX6000AmdRadeonFramebufferGetAttribute)(framebuffer, connectIndex, attribute, value);
-	if (attribute == (UInt32)'bklt') {
-		// enable the backlight feature of AMD navi10 driver
+	if (attribute == (UInt32)'bklt' && value && framebuffer && callbackRAD->pwmHooksReady &&
+		framebuffer == callbackRAD->pwmFramebuffer && connectIndex == callbackRAD->pwmConnection) {
 		*value = callbackRAD->curPwmBacklightLvl;
-		ret = 0;
+		ret = kIOReturnSuccess;
 	}
 	return ret;
 }
 
 bool RAD::processKext(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
 	if (kextRadeonX6000Framebuffer.loadIndex == index) {
+		pwmHooksReady = false;
+		orgDceDriverSetBacklight = patcher.solveSymbol<t_DceDriverSetBacklight>(index, "_dce_driver_set_backlight", address, size);
+		if (!orgDceDriverSetBacklight) {
+			SYSLOG("rad", "Navi PWM unavailable, skipping backlight hooks");
+			patcher.clearError();
+			return true;
+		}
+
 		KernelPatcher::RouteRequest requests[] = {
 			{"_dce_panel_cntl_hw_init", wrapDcePanelCntlHwInit, orgDcePanelCntlHwInit},
 			{"__ZN35AMDRadeonX6000_AmdRadeonFramebuffer25setAttributeForConnectionEijm", wrapAMDRadeonX6000AmdRadeonFramebufferSetAttribute, orgAMDRadeonX6000AmdRadeonFramebufferSetAttribute},
 			{"__ZN35AMDRadeonX6000_AmdRadeonFramebuffer25getAttributeForConnectionEijPm", wrapAMDRadeonX6000AmdRadeonFramebufferGetAttribute, orgAMDRadeonX6000AmdRadeonFramebufferGetAttribute},
 		};
-
-		if (!patcher.routeMultiple(index, requests, address, size, true, true))
-			SYSLOG("igfx", "Failed to route redeon x6000 gpu tracing.");
-		
-		orgDceDriverSetBacklight = reinterpret_cast<t_DceDriverSetBacklight>(patcher.solveSymbol(index, "_dce_driver_set_backlight"));
-		if (patcher.getError() != KernelPatcher::Error::NoError) {
-			SYSLOG("igfx", "failed to resolve _dce_driver_set_backlight");
-			patcher.clearError();
-		}
+		// Stop on first failure. Already installed wrappers defer to the driver.
+		pwmHooksReady = patcher.routeMultiple(index, requests, address, size);
+		if (!pwmHooksReady)
+			SYSLOG("rad", "Navi PWM hooks incomplete, using driver behaviour");
+		return true;
 	}
 	
 	if (kextRadeonFramebuffer.loadIndex == index) {
@@ -1270,13 +1251,18 @@ bool RAD::doNotTestVram(IOService *ctrl, uint32_t reg, bool retryOnFail) {
 bool RAD::wrapNotifyLinkChange(void *atiDeviceControl, kAGDCRegisterLinkControlEvent_t event, void *eventData, uint32_t eventFlags) {
 	auto ret = FunctionCast(wrapNotifyLinkChange, callbackRAD->orgNotifyLinkChange)(atiDeviceControl, event, eventData, eventFlags);
 
-	if (event == kAGDCValidateDetailedTiming) {
+	if (event == kAGDCRegisterLinkChangeWakeProbe || event == kAGDCRegisterLinkInsert ||
+		event == kAGDCRegisterLinkRemove || event == kAGDCRegisterLinkChange || event == kAGDCRegisterLinkChangeMST)
+		DBGLOG("rad", "AGDC link event=%u flags=0x%x result=%d", static_cast<unsigned>(event), eventFlags, ret);
+
+	if (event == kAGDCValidateDetailedTiming && eventData) {
 		auto cmd = static_cast<AGDCValidateDetailedTiming_t *>(eventData);
 		DBGLOG("rad", "AGDCValidateDetailedTiming %u -> %d (%u)", cmd->framebufferIndex, ret, cmd->modeStatus);
 		// While we have this condition below, the only actual value we get is ret = true, cmd->modeStatus = 0.
 		// This is because AGDP is disabled, and starting from 10.15.1b2 AMDFramebuffer no longer accepts 0 in
 		// __ZN14AMDFramebuffer22validateDetailedTimingEPvy
-		if (ret == false || cmd->modeStatus < 1 || cmd->modeStatus > 3) {
+		if (RadPolicy::needsTimingFallback(ret, cmd->modeStatus)) {
+			DBGLOG("rad", "AGDC timing fallback framebuffer=%u", cmd->framebufferIndex);
 			cmd->modeStatus = 2;
 			ret = true;
 		}

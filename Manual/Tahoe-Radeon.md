@@ -89,3 +89,37 @@ Tests/rad_tables.cpp checks the actual ATOM and connector helpers at
 compile time. Use the same hardware and EFI as de8f8b5 when comparing
 normal detection, valid overrides, hot plug and sleep/wake. No malformed
 firmware or invalid EFI properties are needed for hardware checks.
+
+## Navi displays on Tahoe
+
+Compare against 4a9d40d with the same Lilu version, OS build, SMBIOS,
+ports, cables and display settings. These diagnostics do not add support
+for new PCI IDs. The AGDP auto-selection rules remain unchanged.
+
+| Setup | Check | Expected evidence |
+| --- | --- | --- |
+| Supported RX 5000 or RX 6000, one external display | Cold boot and login using existing settings | Compare AGDP selected with AGDP applied in the DEBUG log. Selection alone does not establish success. |
+| Two displays | Boot with both attached, reconnect each separately, then repeat with the primary display swapped | Both displays recover the intended mode. Record the physical port and timing framebuffer index when logged. |
+| Sleep and wake | Three cycles with both connected, then one with a display disconnected during sleep | Record signal, resolution, refresh rate and any repeated timing fallback per output. |
+| RX 5000 with a directly connected internal PWM panel | With an existing working applbkl=3 setup, check low, medium and maximum brightness and repeat after waking | The level should increase smoothly. Check the first read after panel reinitialisation and verify that another output does not report the cached panel value. |
+
+Use a DEBUG build with `-wegdbg` on a test EFI. Collect events after the test.
+
+```sh
+log show --last boot --style compact --predicate 'process == "kernel" AND (eventMessage CONTAINS "AGDP" OR eventMessage CONTAINS "AGDC" OR eventMessage CONTAINS "Navi PWM")'
+```
+
+Link events 0, 1, 2, 3 and 128 denote insertion, removal, change, MST
+change and wake probe. They are visible only when the AMD link callback
+is installed and invoked. A wake probe does not establish that the screen
+lit up. A timing fallback records the existing WEG decision to set status 2.
+No new AGDP flags are required. If comparing an explicit agdpmod setting,
+change only that option and record both runs.
+
+The [PWM calculation](https://github.com/kodeaqua/WhateverGreen/commit/b0b59819eaf8bed11f368d6082484fa832b7db4c)
+and [symbol check](https://github.com/kodeaqua/WhateverGreen/commit/a882b2a78d34ebe6cc98fb747d9e76742c9dfae5)
+are adapted for the opt-in Navi10 path. The code still assumes one internal
+panel. It does not provide external monitor brightness control or establish
+RX 6000 internal panel compatibility. With incomplete framebuffer hooks the
+wrappers defer to the driver. Other AppleBacklight and MCCS patches selected
+by applbkl=3 are separate and unchanged.

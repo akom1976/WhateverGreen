@@ -13,7 +13,7 @@ env:
 jobs:
   build:
     name: Build
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     env:
       JOB_TYPE: BUILD
     steps:
@@ -67,7 +67,7 @@ jobs:
 
   analyze-clang:
     name: Analyze Clang
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     env:
       JOB_TYPE: ANALYZE
     steps:

@@ -25,4 +25,17 @@ namespace RadPolicy {
 	constexpr unsigned priorityPasses(unsigned senses, unsigned types) {
 		return senses + types + 1;
 	}
+
+	// Full brightness requires bit 16 in addition to the 8-bit PWM field.
+	constexpr unsigned naviPwm(unsigned long long level, unsigned maximum) {
+		if (!maximum)
+			return 0;
+		if (level >= maximum)
+			return 0x1FF00;
+		return static_cast<unsigned>(level * 255 / maximum) << 8;
+	}
+
+	constexpr bool needsTimingFallback(bool accepted, unsigned status) {
+		return !accepted || status < 1 || status > 3;
+	}
 }

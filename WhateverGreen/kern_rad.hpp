@@ -136,6 +136,10 @@ private:
 	 *  Store the current backlight level of Amd Navi10 pwm backlight control
 	 */
 	uint32_t curPwmBacklightLvl = 0;
+	// Identity only. Never dereference the cached framebuffer.
+	IOService *pwmFramebuffer {nullptr};
+	IOIndex pwmConnection {0};
+	bool pwmHooksReady {false};
 	
 	/**
 	 *  Store the maximum backlight level of Amd Navi10 pwm backlight control

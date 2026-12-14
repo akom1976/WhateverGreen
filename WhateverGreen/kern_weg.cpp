@@ -321,6 +321,10 @@ void WEG::processKernel(KernelPatcher &patcher) {
 		kextAGDPolicy.switchOff();
 	}
 
+	DBGLOG("weg", "AGDP selected vit9696=%d pikera=%d cfgmap=%d",
+		   !!(graphicsDisplayPolicyMod & AGDP_VIT9696), !!(graphicsDisplayPolicyMod & AGDP_PIKERA),
+		   !!(graphicsDisplayPolicyMod & AGDP_CFGMAP));
+
 	// We need to load vinfo for cleanup and copy.
 	if (resetFramebuffer == FB_COPY || resetFramebuffer == FB_ZEROFILL) {
 		auto info = reinterpret_cast<vc_info *>(patcher.solveSymbol(KernelPatcher::KernelID, "_vinfo"));
@@ -601,6 +605,8 @@ void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t ad
 		if (patcher.getError() != KernelPatcher::Error::NoError) {
 			SYSLOG("weg", "failed to apply agdp vit9696's patch %d", patcher.getError());
 			patcher.clearError();
+		} else {
+			DBGLOG("weg", "AGDP applied vit9696");
 		}
 	}
 
@@ -616,6 +622,8 @@ void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t ad
 		if (patcher.getError() != KernelPatcher::Error::NoError) {
 			SYSLOG("weg", "failed to apply agdp Piker-Alpha's patch %d", patcher.getError());
 			patcher.clearError();
+		} else {
+			DBGLOG("weg", "AGDP applied Piker-Alpha");
 		}
 	}
 
