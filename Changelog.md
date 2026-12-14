@@ -1,6 +1,7 @@
  WhateverGreen Changelog
 =======================
 #### v1.7.2
+- Validate Radeon connector overrides before copying, skip missing ATOM tables and handle short records and long priority lists (adapted from kodeaqua/WhateverGreen).
 - Require Lilu 1.7.2 or newer, which fixes AMDSupport address slot overruns on macOS 26
 - On macOS 26+ omit unused DVI translation hooks while preserving connector priority and automatic framebuffer limits. Select with `-radminsupport` or `-radfullsupport`.
 - Route ATIController::start first and report AMDSupport routing failures

@@ -31,6 +31,11 @@ jobs:
 
       - name: Check Radeon routing policy
         run: clang++ -std=c++17 -Wall -Wextra -Werror -fsyntax-only Tests/rad_policy.cpp
+      - name: Check ATOM records and Radeon connector layouts
+        run: >-
+          clang++ -arch x86_64 -std=c++17 -nostdinc++ -ffreestanding -fno-rtti -fno-exceptions
+          -DKERNEL -DKERNEL_PRIVATE -DMODULE_VERSION=1.7.2 -DPRODUCT_NAME=WhateverGreen
+          -ILilu.kext/Contents/Resources -IMacKernelSDK/Headers -fsyntax-only Tests/rad_tables.cpp
       - run: xcodebuild -jobs 1 -configuration Debug
       - run: xcodebuild -jobs 1 -configuration Release
 

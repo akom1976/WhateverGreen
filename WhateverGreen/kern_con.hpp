@@ -171,7 +171,9 @@ namespace RADConnectors {
 	 *
 	 *  @return true if connectors are in either legacy or modern format
 	 */
-	inline bool valid(uint32_t size, uint8_t num) {
+	constexpr bool valid(uint32_t size, uint8_t num) {
+		if (!num)
+			return false;
 		return  (size % sizeof(ModernConnector) == 0 && size / sizeof(ModernConnector) == num) ||
 		        (size % sizeof(LegacyConnector) == 0 && size / sizeof(LegacyConnector) == num);
 	}

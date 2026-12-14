@@ -22,3 +22,18 @@ constexpr bool checkPolicy() {
 	return true;
 }
 static_assert(checkPolicy(), "Unexpected AMDSupport parser routing");
+
+static_assert(!RadPolicy::acceptsCount(0, 4, 2));
+static_assert(RadPolicy::acceptsCount(1, 4, 2));
+static_assert(RadPolicy::acceptsCount(4, 4, 2));
+static_assert(!RadPolicy::acceptsCount(5, 4, 2));
+static_assert(RadPolicy::acceptsCount(2, 0, 2));
+static_assert(!RadPolicy::acceptsCount(3, 0, 2));
+static_assert(!RadPolicy::acceptsCount(1, 0, 0));
+static_assert(RadPolicy::acceptsCount(255, 255, 1));
+static_assert(!RadPolicy::acceptsCount(256, 255, 1));
+static_assert(!RadPolicy::acceptsCount(0xFFFFFFFFU, 255, 1));
+static_assert(RadPolicy::priorityPasses(0, 5) == 6);
+static_assert(RadPolicy::priorityPasses(249, 5) == 255);
+static_assert(RadPolicy::priorityPasses(250, 5) == 256);
+static_assert(RadPolicy::priorityPasses(255, 5) == 261);

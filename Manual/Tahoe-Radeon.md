@@ -60,3 +60,32 @@ Do not infer connector buffer capacity from the initial count alone.
 
 The compile-time test in Tests/rad_policy.cpp covers all 32 input combinations.
 It does not test Apple driver symbols, actual routing or display behaviour.
+
+## Connector validation
+
+Based on kodeaqua's [table checks](https://github.com/kodeaqua/WhateverGreen/commit/e01aa5676979b598079072c37481d567eca8249d),
+[count checks](https://github.com/kodeaqua/WhateverGreen/commit/ed885c74a3d2897d7d0683b947806f41b12f27c9)
+and [parser changes](https://github.com/kodeaqua/WhateverGreen/commit/b0b59819eaf8bed11f368d6082484fa832b7db4c).
+
+The incoming count is treated as an upper bound, following the fork.
+This is an assumption about the Apple driver interface, not a measured
+allocation size. Compare input and detected counts on each target GPU.
+When input is zero, the detected count limits the override. If detection
+exceeds a nonzero input, WEG skips connector processing for that call,
+including automatic framebuffer limits and priorities.
+
+An explicit count must be a four-byte value from 1 through 255. Without it
+the detected count applies. The data must contain exactly that many 16-byte
+or 24-byte entries. Invalid overrides leave the driver's count and entries
+unchanged. Lists above 255 priority bytes are ignored. An empty priority
+list retains the existing type-based ordering.
+
+Missing ATOM tables skip automatic correction. The record parser rejects
+non-advancing records and I2C records without a sense byte. The driver
+does not supply a total byte length here, so the parser still relies on
+the driver for readable storage and termination.
+
+Tests/rad_tables.cpp checks the actual ATOM and connector helpers at
+compile time. Use the same hardware and EFI as de8f8b5 when comparing
+normal detection, valid overrides, hot plug and sleep/wake. No malformed
+firmware or invalid EFI properties are needed for hardware checks.

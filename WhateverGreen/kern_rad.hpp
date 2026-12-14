@@ -377,8 +377,9 @@ private:
 	 *  @param ctrl       ATIController service
 	 *  @param connectors autodetected controllers
 	 *  @param sz         number of autodetected controllers
+	 *  @param inputCount count before the driver call, zero if unknown
 	 */
-	void updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gettable, IOService *ctrl, RADConnectors::Connector *connectors, uint8_t *sz);
+	void updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gettable, IOService *ctrl, RADConnectors::Connector *connectors, uint8_t *sz, uint8_t inputCount);
 
 	/**
 	 *  Apply various fixes to automatically detected connectors

@@ -710,7 +710,14 @@ void RAD::applyPropertyFixes(IOService *service, uint32_t connectorNum) {
 	}
 }
 
-void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gettable, IOService *ctrl, RADConnectors::Connector *connectors, uint8_t *sz) {
+void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gettable, IOService *ctrl, RADConnectors::Connector *connectors, uint8_t *sz, uint8_t inputCount) {
+	if (!ctrl || !connectors || !sz)
+		return;
+	if (inputCount && *sz > inputCount) {
+		DBGLOG("rad", "AMDSupport detected count %u exceeds input %u, skipping overrides", *sz, inputCount);
+		return;
+	}
+
 	if (atomutils) {
 		DBGLOG("rad", "getConnectorsInfo found %u connectors", *sz);
 		RADConnectors::print(connectors, *sz);
@@ -725,49 +732,50 @@ void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gett
 			auto consPtr = consData->getBytesNoCopy();
 			auto consSize = consData->getLength();
 
-			uint32_t consCount;
-			if (WIOKit::getOSDataValue(ctrl, "connector-count", consCount)) {
-				DBGLOG("rad", "AMDSupport connectors requested=%u original=%u", consCount, *sz);
-				*sz = consCount;
-				DBGLOG("rad", "getConnectorsInfo got size override to %u", *sz);
+			uint32_t requested = *sz;
+			auto countData = ctrl->getProperty("connector-count");
+			if (countData && !WIOKit::getOSDataValue(countData, "connector-count", requested))
+				return;
+
+			DBGLOG("rad", "AMDSupport connectors requested=%u original=%u input=%u", requested, *sz, inputCount);
+			if (!consPtr || !RadPolicy::acceptsCount(requested, inputCount, *sz) ||
+				!RADConnectors::valid(consSize, static_cast<uint8_t>(requested))) {
+				DBGLOG("rad", "AMDSupport rejected connector override bytes=%u count=%u", consSize, requested);
+				return;
 			}
 
-			if (consPtr && consSize > 0 && *sz > 0 && RADConnectors::valid(consSize, *sz)) {
-				RADConnectors::copy(connectors, *sz, static_cast<const RADConnectors::Connector *>(consPtr), consSize);
-				DBGLOG("rad", "getConnectorsInfo installed %u connectors", *sz);
-				applyPropertyFixes(ctrl, *sz);
-			} else {
-				DBGLOG("rad", "getConnectorsInfo conoverrides have invalid size %u for %u num", consSize, *sz);
-			}
+			const auto count = static_cast<uint8_t>(requested);
+			RADConnectors::copy(connectors, count, static_cast<const RADConnectors::Connector *>(consPtr), consSize);
+			*sz = count;
+			DBGLOG("rad", "getConnectorsInfo installed %u connectors", *sz);
+			applyPropertyFixes(ctrl, *sz);
 		} else {
 			DBGLOG("rad", "getConnectorsInfo conoverrides have invalid type");
 		}
 	} else {
-		if (atomutils) {
+		if (atomutils && gettable) {
 			DBGLOG("rad", "getConnectorsInfo attempting to autofix connectors");
 			uint8_t sHeader = 0, displayPathNum = 0, connectorObjectNum = 0;
-			auto baseAddr = static_cast<uint8_t *>(gettable(atomutils, AtomObjectTableType::Common, &sHeader)) - sizeof(uint32_t);
+			auto common = static_cast<uint8_t *>(gettable(atomutils, AtomObjectTableType::Common, &sHeader));
 			auto displayPaths = static_cast<AtomDisplayObjectPath *>(gettable(atomutils, AtomObjectTableType::DisplayPath, &displayPathNum));
 			auto connectorObjects = static_cast<AtomConnectorObject *>(gettable(atomutils, AtomObjectTableType::ConnectorObject, &connectorObjectNum));
-			if (displayPathNum == connectorObjectNum)
-				autocorrectConnectors(baseAddr, displayPaths, displayPathNum, connectorObjects, connectorObjectNum, connectors, *sz);
+			if (common && displayPaths && connectorObjects && displayPathNum == connectorObjectNum)
+				autocorrectConnectors(common - sizeof(uint32_t), displayPaths, displayPathNum, connectorObjects, connectorObjectNum, connectors, *sz);
 			else
-				DBGLOG("rad", "getConnectorsInfo found different displaypaths %u and connectors %u", displayPathNum, connectorObjectNum);
+				DBGLOG("rad", "getConnectorsInfo missing or inconsistent tables, paths=%u connectors=%u", displayPathNum, connectorObjectNum);
 		}
 
 		applyPropertyFixes(ctrl, *sz);
 
 		// Prioritise connectors, since it may cause black screen on e.g. R9 370
-		const uint8_t *senseList = nullptr;
-		uint8_t senseNum = 0;
 		auto priData = OSDynamicCast(OSData, ctrl->getProperty("connector-priority"));
-		if (priData) {
-			senseList = static_cast<const uint8_t *>(priData->getBytesNoCopy());
-			senseNum = static_cast<uint8_t>(priData->getLength());
-			DBGLOG("rad", "getConnectorInfo found %u senses in connector-priority", senseNum);
-			reprioritiseConnectors(senseList, senseNum, connectors, *sz);
+		const auto length = priData ? priData->getLength() : 0;
+		const auto senses = priData ? static_cast<const uint8_t *>(priData->getBytesNoCopy()) : nullptr;
+		if (priData && length <= UINT8_MAX && (!length || senses)) {
+			DBGLOG("rad", "AMDSupport connectors priority entries=%u", length);
+			reprioritiseConnectors(senses, static_cast<uint8_t>(length), connectors, *sz);
 		} else {
-			DBGLOG("rad", "getConnectorInfo leaving unchaged priority");
+			DBGLOG("rad", "AMDSupport leaving priority unchanged");
 		}
 	}
 
@@ -860,10 +868,11 @@ void RAD::reprioritiseConnectors(const uint8_t *senseList, uint8_t senseNum, RAD
 	// Automatically detected connectors have equal priority (0), which often results in black screen
 	// This allows to change this firstly by user-defined list, then by type list.
 	//TODO: priority is ignored for 5xxx and 6xxx GPUs, should we manually reorder items?
-	for (uint8_t i = 0; i < senseNum + typeNum + 1; i++) {
+	const auto passes = RadPolicy::priorityPasses(senseNum, typeNum);
+	for (unsigned i = 0; i < passes; i++) {
 		for (uint8_t j = 0; j < sz; j++) {
 			auto reorder = [&](auto &con) {
-				if (i == senseNum + typeNum) {
+				if (i == passes - 1) {
 					if (con.priority == 0)
 						con.priority = priCount++;
 				} else if (i < senseNum) {
@@ -1107,14 +1116,15 @@ OSObject *RAD::wrapGetProperty(IORegistryEntry *that, const char *aKey) {
 }
 
 uint32_t RAD::wrapGetConnectorsInfoV1(void *that, RADConnectors::Connector *connectors, uint8_t *sz) {
+	const uint8_t inputCount = sz ? *sz : 0;
 	uint32_t code = FunctionCast(wrapGetConnectorsInfoV1, callbackRAD->orgGetConnectorsInfoV1)(that, connectors, sz);
 	auto props = callbackRAD->currentPropProvider.get();
 
 	if (code == 0 && sz && props && *props) {
 		if (getKernelVersion() >= KernelVersion::HighSierra)
-			callbackRAD->updateConnectorsInfo(nullptr, nullptr, *props, connectors, sz);
+			callbackRAD->updateConnectorsInfo(nullptr, nullptr, *props, connectors, sz, inputCount);
 		else
-			callbackRAD->updateConnectorsInfo(static_cast<void **>(that)[1], callbackRAD->orgGetAtomObjectTableForType, *props, connectors, sz);
+			callbackRAD->updateConnectorsInfo(static_cast<void **>(that)[1], callbackRAD->orgGetAtomObjectTableForType, *props, connectors, sz, inputCount);
 	} else {
 		DBGLOG("rad", "getConnectorsInfoV1 failed %X or undefined %d", code, props == nullptr);
 	}
@@ -1123,11 +1133,12 @@ uint32_t RAD::wrapGetConnectorsInfoV1(void *that, RADConnectors::Connector *conn
 }
 
 uint32_t RAD::wrapGetConnectorsInfoV2(void *that, RADConnectors::Connector *connectors, uint8_t *sz) {
+	const uint8_t inputCount = sz ? *sz : 0;
 	uint32_t code = FunctionCast(wrapGetConnectorsInfoV2, callbackRAD->orgGetConnectorsInfoV2)(that, connectors, sz);
 	auto props = callbackRAD->currentPropProvider.get();
 
 	if (code == 0 && sz && props && *props)
-		callbackRAD->updateConnectorsInfo(nullptr, nullptr, *props, connectors, sz);
+		callbackRAD->updateConnectorsInfo(nullptr, nullptr, *props, connectors, sz, inputCount);
 	else
 		DBGLOG("rad", "getConnectorsInfoV2 failed %X or undefined %d", code, props == nullptr);
 
@@ -1135,11 +1146,12 @@ uint32_t RAD::wrapGetConnectorsInfoV2(void *that, RADConnectors::Connector *conn
 }
 
 uint32_t RAD::wrapLegacyGetConnectorsInfo(void *that, RADConnectors::Connector *connectors, uint8_t *sz) {
+	const uint8_t inputCount = sz ? *sz : 0;
 	uint32_t code = FunctionCast(wrapLegacyGetConnectorsInfo, callbackRAD->orgLegacyGetConnectorsInfo)(that, connectors, sz);
 	auto props = callbackRAD->currentLegacyPropProvider.get();
 
 	if (code == 0 && sz && props && *props)
-		callbackRAD->updateConnectorsInfo(static_cast<void **>(that)[1], callbackRAD->orgLegacyGetAtomObjectTableForType, *props, connectors, sz);
+		callbackRAD->updateConnectorsInfo(static_cast<void **>(that)[1], callbackRAD->orgLegacyGetAtomObjectTableForType, *props, connectors, sz, inputCount);
 	else
 		DBGLOG("rad", "legacy getConnectorsInfo failed %X or undefined %d", code, props == nullptr);
 
@@ -1149,7 +1161,7 @@ uint32_t RAD::wrapLegacyGetConnectorsInfo(void *that, RADConnectors::Connector *
 uint32_t RAD::wrapTranslateAtomConnectorInfoV1(void *that, RADConnectors::AtomConnectorInfo *info, RADConnectors::Connector *connector) {
 	uint32_t code = FunctionCast(wrapTranslateAtomConnectorInfoV1, callbackRAD->orgTranslateAtomConnectorInfoV1)(that, info, connector);
 
-	if (code == 0 && info && connector) {
+	if (code == 0 && info && connector && info->hpdRecord) {
 		RADConnectors::print(connector, 1);
 
 		uint8_t sense = getSenseID(info->i2cRecord);
@@ -1172,7 +1184,7 @@ uint32_t RAD::wrapTranslateAtomConnectorInfoV1(void *that, RADConnectors::AtomCo
 				if (((usSrcObjectID & OBJECT_TYPE_MASK) >> OBJECT_TYPE_SHIFT) == GRAPH_OBJECT_TYPE_ENCODER) {
 					uint8_t txmit = 0, enc = 0;
 					if (getTxEnc(usSrcObjectID, txmit, enc))
-						callbackRAD->autocorrectConnector(getConnectorID(info->usConnObjectId), getSenseID(info->i2cRecord), txmit, enc, connector, 1);
+						callbackRAD->autocorrectConnector(getConnectorID(info->usConnObjectId), sense, txmit, enc, connector, 1);
 					break;
 				}
 			}
@@ -1197,7 +1209,7 @@ uint32_t RAD::wrapTranslateAtomConnectorInfoV2(void *that, RADConnectors::AtomCo
 			DBGLOG("rad", "translateAtomConnectorInfoV2 got sense id %02X", sense);
 			uint8_t txmit = 0, enc = 0;
 			if (getTxEnc(info->usGraphicObjIds, txmit, enc))
-				callbackRAD->autocorrectConnector(getConnectorID(info->usConnObjectId), getSenseID(info->i2cRecord), txmit, enc, connector, 1);
+				callbackRAD->autocorrectConnector(getConnectorID(info->usConnObjectId), sense, txmit, enc, connector, 1);
 		} else {
 			DBGLOG("rad", "translateAtomConnectorInfoV2 failed to detect sense for translated connector");
 		}

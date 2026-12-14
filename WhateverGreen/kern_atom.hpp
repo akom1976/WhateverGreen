@@ -158,22 +158,19 @@ inline uint8_t getConnectorID(uint16_t objid) {
  *
  *  @return sense id or 0
  */
-inline uint8_t getSenseID(uint8_t *record) {
-	// Partially reversed from AtiAtomBiosDceInterface::parseSenseId
-	if (record) {
-		while (true) {
-			auto h = reinterpret_cast<AtomCommonRecordHeader *>(record);
-			if (h->ucRecordType == AtomRecordType::I2C) {
-				if (record[2] > 0)
-					return (record[2] & 0xF) + 1;
-				return 0;
-			} else if (h->ucRecordType == AtomRecordType::Max) {
-				return 0;
-			}
-			record += h->ucRecordSize;
-		}
+constexpr uint8_t getSenseID(const uint8_t *record) {
+	// The driver supplies a terminated list, without an overall byte length.
+	while (record) {
+		const auto type = static_cast<AtomRecordType>(record[0]);
+		if (type == AtomRecordType::Max)
+			return 0;
+		const auto length = record[1];
+		if (length < sizeof(AtomCommonRecordHeader))
+			return 0;
+		if (type == AtomRecordType::I2C)
+			return length > sizeof(AtomCommonRecordHeader) && record[2] ? (record[2] & 0xF) + 1 : 0;
+		record += length;
 	}
-
 	return 0;
 }
 

@@ -16,4 +16,13 @@ namespace RadPolicy {
 			return 0;
 		return mode == Mode::Minimal && !dvi ? 2 : 4;
 	}
+
+	// An unknown input limit must not authorise expansion.
+	constexpr bool acceptsCount(unsigned requested, unsigned input, unsigned detected) {
+		return requested && requested <= 255 && requested <= (input ? input : detected);
+	}
+
+	constexpr unsigned priorityPasses(unsigned senses, unsigned types) {
+		return senses + types + 1;
+	}
 }
