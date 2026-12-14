@@ -27,6 +27,13 @@ boot option. Start with RELEASE and no WEG arguments. See the
 and [Intel test guide](Manual/Tahoe-Intel-Scheduler.md). Experimental
 `-igfxkeepsched` can hang boot or wake on Kaby Lake and Coffee Lake.
 
+#### RC1 hardware reports
+
+Use the [hardware report form](Manual/Tahoe-Hardware-Report.md) to compare
+RC1 with your working configuration. Pull requests containing a redacted
+Markdown report under `Manual/Reports/` should target `tahoe-dev`.
+Keep your EFI, identifiers and full logs private.
+
 #### Features
 
 - Fixes boot to black screen on AMD and NVIDIA
