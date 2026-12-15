@@ -214,6 +214,9 @@ void WEG::processKernel(KernelPatcher &patcher) {
 			}
 		}
 
+		// Record before the firmware branch, so Apple firmware also reports it.
+		WEG_AGDP_DIAG(agdpImplicit = graphicsDisplayPolicyMod == AGDP_DETECT);
+
 		// Do not inject properties unless non-Apple
 		size_t extNum = devInfo->videoExternal.size();
 		if (devInfo->firmwareVendor != DeviceInfo::FirmwareVendor::Apple) {
@@ -262,7 +265,6 @@ void WEG::processKernel(KernelPatcher &patcher) {
 				kextBacklight.switchOff();
 			}
 
-			WEG_AGDP_DIAG(agdpImplicit = graphicsDisplayPolicyMod == AGDP_DETECT);
 			if (graphicsDisplayPolicyMod & AGDP_DETECT) {
 				WEG_AGDP_DIAG(agdpDetectRan = true);
 				if (isGraphicsPolicyModRequired(devInfo))
