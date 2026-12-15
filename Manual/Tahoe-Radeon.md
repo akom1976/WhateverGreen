@@ -270,3 +270,31 @@ including `detect`, always take precedence over the automatic selection.
 Report the board's subsystem pair, OS build, ports and three sleep/wake
 cycles with a DEBUG build. Real hardware evidence is required before adding
 a board to the automatic selection.
+
+## AGDP diagnostics (RC4, DEBUG only)
+
+RC4 changes no AGDP behaviour. With `-wegdbg` it logs where the choice came
+from and what WEG did with it, so a DisplayPort and an HDMI boot can be
+compared line by line. The fields and their assignments exist only in DEBUG.
+
+| Line | Meaning |
+| --- | --- |
+| `AGDP choice source=… implicit=… detect=… native=… mask=… wegPatches=… wegCallback=…` | Once per boot, after the decision. `source` is `boot-arg`, `external-property`, `builtin-property` or `default`. `implicit=1` means no boot-arg or property set `agdpmod`. `detect=1` means the detection branch ran, which explicit `agdpmod=detect` also triggers; only `implicit=1` can select the tested native profile. `native=1` means that profile matched. `wegPatches=none` means WEG applies no AGDP patch; Apple's policy is then whatever AppleGraphicsDevicePolicy does by itself. `wegCallback=off` means WEG will not run its AGDP callback. |
+| `AGDP image callback observed, applying mask=…` | WEG's callback ran for the AppleGraphicsDevicePolicy image. |
+| `AGDP image vit9696=applied/failed`, `AGDP image pikera=applied/failed` | Result of each requested byte patch. |
+
+Missing "AGDP image" lines are not proof that the WEG callback did not run:
+early kernel messages can be lost. They also do not show whether
+AppleGraphicsDevicePolicy loaded; check `kmutil showloaded` for that. To judge
+the profile selection, compare `source`, `implicit`, `detect`, `native` and
+`wegCallback` on the choice line rather than relying on absent lines. None of these lines say which connector carries the monitor: WEG
+decides before connectors are enumerated. Correlate HPD, EDID, DPCD,
+validation requests and modesets in user space with the boot time, and do not
+infer a timing rejection from absent log lines alone.
+
+Checks on the Gigabyte profile, one boot each: default, `agdpmod=detect`,
+`agdpmod=ignore`, `agdpmod=pikera`, `agdpmod=vit9696`, an `agdpmod` property on
+the IGPU only (`source=builtin-property`), and a boot-arg together with a
+different `agdpmod` property to confirm the boot-arg wins. When counting events
+per boot, filter on each line's timestamp: `log show --end` can return lines
+seconds past the requested end.

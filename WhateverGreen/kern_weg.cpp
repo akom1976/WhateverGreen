@@ -111,8 +111,10 @@ void WEG::init() {
 	// Black screen fix is needed everywhere, but the form depends on the boot-arg.
 	// Former boot-arg name is ngfxpatch.
 	char agdp[128];
-	if (PE_parse_boot_argn("agdpmod", agdp, sizeof(agdp)))
+	if (PE_parse_boot_argn("agdpmod", agdp, sizeof(agdp))) {
 		processGraphicsPolicyStr(agdp);
+		WEG_AGDP_DIAG(agdpSource = AGDP_SOURCE_BOOTARG);
+	}
 
 	// Callback setup is only done here for compatibility.
 	lilu.onPatcherLoadForce([](void *user, KernelPatcher &patcher) {
@@ -200,12 +202,20 @@ void WEG::processKernel(KernelPatcher &patcher) {
 
 			size_t extNum = devInfo->videoExternal.size();
 			for (size_t i = 0; i < extNum; i++) {
-				if (getAgpdMod(devInfo->videoExternal[i].video))
+				if (getAgpdMod(devInfo->videoExternal[i].video)) {
+					WEG_AGDP_DIAG(agdpSource = AGDP_SOURCE_EXTERNAL_PROPERTY);
 					break;
+				}
 			}
-			if (devInfo->videoBuiltin != nullptr && graphicsDisplayPolicyMod == AGDP_DETECT) /* Default detect only */
-				getAgpdMod(devInfo->videoBuiltin);
+			if (devInfo->videoBuiltin != nullptr && graphicsDisplayPolicyMod == AGDP_DETECT) { /* Default detect only */
+				if (getAgpdMod(devInfo->videoBuiltin)) {
+					WEG_AGDP_DIAG(agdpSource = AGDP_SOURCE_BUILTIN_PROPERTY);
+				}
+			}
 		}
+
+		// Record before the firmware branch, so Apple firmware also reports it.
+		WEG_AGDP_DIAG(agdpImplicit = graphicsDisplayPolicyMod == AGDP_DETECT);
 
 		// Do not inject properties unless non-Apple
 		size_t extNum = devInfo->videoExternal.size();
@@ -255,8 +265,11 @@ void WEG::processKernel(KernelPatcher &patcher) {
 				kextBacklight.switchOff();
 			}
 
-			if ((graphicsDisplayPolicyMod & AGDP_DETECT) && isGraphicsPolicyModRequired(devInfo))
-				graphicsDisplayPolicyMod = AGDP_VIT9696 | AGDP_PIKERA | AGDP_SET;
+			if (graphicsDisplayPolicyMod & AGDP_DETECT) {
+				WEG_AGDP_DIAG(agdpDetectRan = true);
+				if (isGraphicsPolicyModRequired(devInfo))
+					graphicsDisplayPolicyMod = AGDP_VIT9696 | AGDP_PIKERA | AGDP_SET;
+			}
 
 			if (devInfo->managementEngine)
 				processManagementEngineProperties(devInfo->managementEngine);
@@ -325,6 +338,17 @@ void WEG::processKernel(KernelPatcher &patcher) {
 	DBGLOG("weg", "AGDP selected vit9696=%d pikera=%d cfgmap=%d",
 		   !!(graphicsDisplayPolicyMod & AGDP_VIT9696), !!(graphicsDisplayPolicyMod & AGDP_PIKERA),
 		   !!(graphicsDisplayPolicyMod & AGDP_CFGMAP));
+	// One line for the decision: where it came from, which detection state led to it, and whether
+	// WEG's AppleGraphicsDevicePolicy callback stays armed. The callback itself logs "AGDP image"
+	// lines. Missing lines are not proof: early kernel messages can be dropped. They say nothing
+	// about whether AppleGraphicsDevicePolicy itself loaded.
+#ifdef DEBUG
+	static const char *agdpSourceNames[] {"default", "boot-arg", "external-property", "builtin-property"};
+	DBGLOG("weg", "AGDP choice source=%s implicit=%d detect=%d native=%d mask=0x%x wegPatches=%s wegCallback=%s",
+		   agdpSourceNames[agdpSource], agdpImplicit, agdpDetectRan, agdpNativeProfile, graphicsDisplayPolicyMod,
+		   graphicsDisplayPolicyMod == AGDP_NONE_SET ? "none" : "requested",
+		   graphicsDisplayPolicyMod == AGDP_NONE_SET ? "off" : "armed");
+#endif
 
 	// We need to load vinfo for cleanup and copy.
 	if (resetFramebuffer == FB_COPY || resetFramebuffer == FB_ZEROFILL) {
@@ -595,6 +619,7 @@ void WEG::processGraphicsPolicyStr(const char *agdp) {
 }
 
 void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t address, size_t size) {
+	DBGLOG("weg", "AGDP image callback observed, applying mask=0x%x", graphicsDisplayPolicyMod);
 	if (graphicsDisplayPolicyMod & AGDP_VIT9696) {
 		uint8_t find[]    = {0xBA, 0x05, 0x00, 0x00, 0x00};
 		uint8_t replace[] = {0xBA, 0x00, 0x00, 0x00, 0x00};
@@ -605,9 +630,10 @@ void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t ad
 		patcher.applyLookupPatch(&patch);
 		if (patcher.getError() != KernelPatcher::Error::NoError) {
 			SYSLOG("weg", "failed to apply agdp vit9696's patch %d", patcher.getError());
+			DBGLOG("weg", "AGDP image vit9696=failed");
 			patcher.clearError();
 		} else {
-			DBGLOG("weg", "AGDP applied vit9696");
+			DBGLOG("weg", "AGDP image vit9696=applied");
 		}
 	}
 
@@ -622,9 +648,10 @@ void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t ad
 		patcher.applyLookupPatch(&patch);
 		if (patcher.getError() != KernelPatcher::Error::NoError) {
 			SYSLOG("weg", "failed to apply agdp Piker-Alpha's patch %d", patcher.getError());
+			DBGLOG("weg", "AGDP image pikera=failed");
 			patcher.clearError();
 		} else {
-			DBGLOG("weg", "AGDP applied Piker-Alpha");
+			DBGLOG("weg", "AGDP image pikera=applied");
 		}
 	}
 
@@ -679,6 +706,7 @@ bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
 		DBGLOG("weg", "AGDP complete=%d AMD=%04x rev=%02x sub=%04x:%04x IGPU=%04x:%04x fb=%08x",
 			   complete, p.amdDevice, p.revision, p.subsystemVendor, p.subsystem, p.intelVendor, p.intelDevice, p.framebuffer);
 		if (complete && AgdpPolicy::useNative(p)) {
+			WEG_AGDP_DIAG(agdpNativeProfile = true);
 			SYSLOG("weg", "AGDP native policy selected for Tahoe Navi 23 with headless UHD 630");
 			return false;
 		}
