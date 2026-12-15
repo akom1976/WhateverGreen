@@ -113,7 +113,7 @@ void WEG::init() {
 	char agdp[128];
 	if (PE_parse_boot_argn("agdpmod", agdp, sizeof(agdp))) {
 		processGraphicsPolicyStr(agdp);
-		agdpSource = AGDP_SOURCE_BOOTARG;
+		WEG_AGDP_DIAG(agdpSource = AGDP_SOURCE_BOOTARG);
 	}
 
 	// Callback setup is only done here for compatibility.
@@ -203,13 +203,14 @@ void WEG::processKernel(KernelPatcher &patcher) {
 			size_t extNum = devInfo->videoExternal.size();
 			for (size_t i = 0; i < extNum; i++) {
 				if (getAgpdMod(devInfo->videoExternal[i].video)) {
-					agdpSource = AGDP_SOURCE_EXTERNAL_PROPERTY;
+					WEG_AGDP_DIAG(agdpSource = AGDP_SOURCE_EXTERNAL_PROPERTY);
 					break;
 				}
 			}
 			if (devInfo->videoBuiltin != nullptr && graphicsDisplayPolicyMod == AGDP_DETECT) { /* Default detect only */
-				if (getAgpdMod(devInfo->videoBuiltin))
-					agdpSource = AGDP_SOURCE_BUILTIN_PROPERTY;
+				if (getAgpdMod(devInfo->videoBuiltin)) {
+					WEG_AGDP_DIAG(agdpSource = AGDP_SOURCE_BUILTIN_PROPERTY);
+				}
 			}
 		}
 
@@ -261,8 +262,9 @@ void WEG::processKernel(KernelPatcher &patcher) {
 				kextBacklight.switchOff();
 			}
 
+			WEG_AGDP_DIAG(agdpImplicit = graphicsDisplayPolicyMod == AGDP_DETECT);
 			if (graphicsDisplayPolicyMod & AGDP_DETECT) {
-				agdpDetectRan = true;
+				WEG_AGDP_DIAG(agdpDetectRan = true);
 				if (isGraphicsPolicyModRequired(devInfo))
 					graphicsDisplayPolicyMod = AGDP_VIT9696 | AGDP_PIKERA | AGDP_SET;
 			}
@@ -334,13 +336,16 @@ void WEG::processKernel(KernelPatcher &patcher) {
 	DBGLOG("weg", "AGDP selected vit9696=%d pikera=%d cfgmap=%d",
 		   !!(graphicsDisplayPolicyMod & AGDP_VIT9696), !!(graphicsDisplayPolicyMod & AGDP_PIKERA),
 		   !!(graphicsDisplayPolicyMod & AGDP_CFGMAP));
-	// One line that separates where the choice came from and what it is. Patch results follow
-	// as "AGDP image" lines when AppleGraphicsDevicePolicy loads; no such line means it never loaded.
+	// One line for the decision: where it came from, which detection state led to it, and whether
+	// WEG's AppleGraphicsDevicePolicy callback stays armed. The callback itself logs "AGDP image"
+	// lines. Without them, the WEG callback did not run; this says nothing about whether
+	// AppleGraphicsDevicePolicy itself loaded.
 #ifdef DEBUG
 	static const char *agdpSourceNames[] {"default", "boot-arg", "external-property", "builtin-property"};
-	DBGLOG("weg", "AGDP choice source=%s detect=%d native=%d mask=0x%x patches=%s",
-		   agdpSourceNames[agdpSource], agdpDetectRan, agdpNativeProfile, graphicsDisplayPolicyMod,
-		   graphicsDisplayPolicyMod == AGDP_NONE_SET ? "none (Apple policy active)" : "requested");
+	DBGLOG("weg", "AGDP choice source=%s implicit=%d detect=%d native=%d mask=0x%x wegPatches=%s wegCallback=%s",
+		   agdpSourceNames[agdpSource], agdpImplicit, agdpDetectRan, agdpNativeProfile, graphicsDisplayPolicyMod,
+		   graphicsDisplayPolicyMod == AGDP_NONE_SET ? "none" : "requested",
+		   graphicsDisplayPolicyMod == AGDP_NONE_SET ? "off" : "armed");
 #endif
 
 	// We need to load vinfo for cleanup and copy.
@@ -612,7 +617,7 @@ void WEG::processGraphicsPolicyStr(const char *agdp) {
 }
 
 void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t address, size_t size) {
-	DBGLOG("weg", "AGDP image loaded, applying mask=0x%x", graphicsDisplayPolicyMod);
+	DBGLOG("weg", "AGDP image callback observed, applying mask=0x%x", graphicsDisplayPolicyMod);
 	if (graphicsDisplayPolicyMod & AGDP_VIT9696) {
 		uint8_t find[]    = {0xBA, 0x05, 0x00, 0x00, 0x00};
 		uint8_t replace[] = {0xBA, 0x00, 0x00, 0x00, 0x00};
@@ -699,7 +704,7 @@ bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
 		DBGLOG("weg", "AGDP complete=%d AMD=%04x rev=%02x sub=%04x:%04x IGPU=%04x:%04x fb=%08x",
 			   complete, p.amdDevice, p.revision, p.subsystemVendor, p.subsystem, p.intelVendor, p.intelDevice, p.framebuffer);
 		if (complete && AgdpPolicy::useNative(p)) {
-			agdpNativeProfile = true;
+			WEG_AGDP_DIAG(agdpNativeProfile = true);
 			SYSLOG("weg", "AGDP native policy selected for Tahoe Navi 23 with headless UHD 630");
 			return false;
 		}
