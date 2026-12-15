@@ -35,6 +35,7 @@ for variant in ('Debug', 'Release'):
         if not (z.getinfo(binary).external_attr >> 16 & 0o111) or b'/Users/' in data:
             raise ValueError('Check executable permissions and compiler paths')
         if ((b'AGDP complete=' in data) != (variant == 'Debug')
+                or (b'AGDP choice source=' in data) != (variant == 'Debug')
                 or b'ignoring -igfxkeepsched' not in data or b'-wegagdpxt' in data):
             raise ValueError('Wrong policy or configuration')
         path = Path(temp) / 'WhateverGreen'

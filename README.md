@@ -3,14 +3,14 @@ WhateverGreen
 
 [![Tahoe CI](https://github.com/akom1976/WhateverGreen/actions/workflows/main.yml/badge.svg?branch=tahoe-dev)](https://github.com/akom1976/WhateverGreen/actions/workflows/main.yml?query=branch%3Atahoe-dev)
 
-#### Tahoe RC3 development · pending hardware validation
+#### Tahoe RC4 development · diagnostics only
 
-RC3 removes the unvalidated `-wegagdpxt` trials. Other RX 6600 XT boards with a
-black screen on Tahoe should use [`agdpmod=ignore`](Manual/Tahoe-Radeon.md#other-rx-6600-xt-boards).
-The version comes from one setting and releases carry the CI-built kext
-([release process](Manual/Tahoe-Release.md)).
-Bundle version 1.7.2b3 sorts below 1.7.2. Replace the test copy completely
-and verify the loaded version. Keep RC2 available on a separate boot volume.
+RC4 keeps RC3's behaviour and adds DEBUG-only [AGDP diagnostics](Manual/Tahoe-Radeon.md#agdp-diagnostics-rc4-debug-only)
+to investigate missing DisplayPort output on the tested Gigabyte RX 6600 XT profile.
+Other RX 6600 XT boards with a black screen on Tahoe should use [`agdpmod=ignore`](Manual/Tahoe-Radeon.md#other-rx-6600-xt-boards).
+Releases carry the CI-built kext ([release process](Manual/Tahoe-Release.md)).
+Bundle version 1.7.2b4 sorts below 1.7.2. Replace the test copy completely
+and verify the loaded version. Keep RC3 available on a separate boot volume.
 
 #### 1.7.2-Tahoe-RC1 · tested baseline
 

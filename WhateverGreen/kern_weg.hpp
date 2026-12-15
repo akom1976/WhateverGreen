@@ -257,6 +257,23 @@ private:
 	int graphicsDisplayPolicyMod {AGDP_DETECT};
 
 	/**
+	 *  DEBUG diagnostics: where the AGDP choice came from (see Manual/Tahoe-Radeon.md)
+	 */
+	enum AgdpSource : uint8_t {
+		AGDP_SOURCE_DEFAULT,
+		AGDP_SOURCE_BOOTARG,
+		AGDP_SOURCE_EXTERNAL_PROPERTY,
+		AGDP_SOURCE_BUILTIN_PROPERTY,
+	};
+	AgdpSource agdpSource {AGDP_SOURCE_DEFAULT};
+
+	/**
+	 *  DEBUG diagnostics: implicit detection ran, and the tested native profile matched
+	 */
+	bool agdpDetectRan {false};
+	bool agdpNativeProfile {false};
+
+	/**
 	 *  Apply pre-kext patches and setup the configuration
 	 *
 	 *  @param patcher KernelPatcher instance

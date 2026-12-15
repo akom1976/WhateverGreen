@@ -270,3 +270,20 @@ including `detect`, always take precedence over the automatic selection.
 Report the board's subsystem pair, OS build, ports and three sleep/wake
 cycles with a DEBUG build. Real hardware evidence is required before adding
 a board to the automatic selection.
+
+## AGDP diagnostics (RC4, DEBUG only)
+
+RC4 changes no AGDP behaviour. With `-wegdbg` it logs where the choice came
+from and what happened to each patch, so a DisplayPort and an HDMI boot can
+be compared line by line.
+
+| Line | Meaning |
+| --- | --- |
+| `AGDP choice source=… detect=… native=… mask=… patches=…` | Once per boot, after the decision. `source` is `boot-arg`, `external-property`, `builtin-property` or `default`. `detect=1` means implicit detection ran, `native=1` that the tested Gigabyte profile matched. `patches=none` means the Apple policy stays active. |
+| `AGDP image loaded, applying mask=…` | AppleGraphicsDevicePolicy loaded and WEG started patching it. Absent when no patch was requested, or when the kext did not load. |
+| `AGDP image vit9696=applied/failed`, `AGDP image pikera=applied/failed` | Result of each requested byte patch. |
+
+A missing line means the step did not run, not that it failed. None of these
+lines say which connector carries the monitor: WEG decides before connectors
+are enumerated. Correlate HPD, EDID, DPCD, validation requests and modesets
+in user space with the boot time.

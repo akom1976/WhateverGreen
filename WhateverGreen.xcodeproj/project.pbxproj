@@ -652,7 +652,7 @@
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				MODULE_VERSION = 1.7.2;
-				TAHOE_RC = 3;
+				TAHOE_RC = 4;
 				CODE_SIGNING_ALLOWED = NO;
 				OTHER_CFLAGS = (
 					"-fmacro-prefix-map=$(PROJECT_DIR)=.",
@@ -706,7 +706,7 @@
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				MODULE_VERSION = 1.7.2;
-				TAHOE_RC = 3;
+				TAHOE_RC = 4;
 				CODE_SIGNING_ALLOWED = NO;
 				OTHER_CFLAGS = (
 					"-fmacro-prefix-map=$(PROJECT_DIR)=.",
@@ -851,7 +851,7 @@
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				MODULE_VERSION = 1.7.2;
-				TAHOE_RC = 3;
+				TAHOE_RC = 4;
 				CODE_SIGNING_ALLOWED = NO;
 				OTHER_CFLAGS = (
 					"-fmacro-prefix-map=$(PROJECT_DIR)=.",
