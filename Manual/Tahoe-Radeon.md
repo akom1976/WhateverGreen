@@ -283,9 +283,11 @@ compared line by line. The fields and their assignments exist only in DEBUG.
 | `AGDP image callback observed, applying mask=…` | WEG's callback ran for the AppleGraphicsDevicePolicy image. |
 | `AGDP image vit9696=applied/failed`, `AGDP image pikera=applied/failed` | Result of each requested byte patch. |
 
-Missing "AGDP image" lines mean the WEG callback did not run. They do not
-show whether AppleGraphicsDevicePolicy loaded; check `kmutil showloaded` for
-that. None of these lines say which connector carries the monitor: WEG
+Missing "AGDP image" lines are not proof that the WEG callback did not run:
+early kernel messages can be lost. They also do not show whether
+AppleGraphicsDevicePolicy loaded; check `kmutil showloaded` for that. To judge
+the profile selection, compare `source`, `implicit`, `detect`, `native` and
+`wegCallback` on the choice line rather than relying on absent lines. None of these lines say which connector carries the monitor: WEG
 decides before connectors are enumerated. Correlate HPD, EDID, DPCD,
 validation requests and modesets in user space with the boot time, and do not
 infer a timing rejection from absent log lines alone.

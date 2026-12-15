@@ -338,8 +338,8 @@ void WEG::processKernel(KernelPatcher &patcher) {
 		   !!(graphicsDisplayPolicyMod & AGDP_CFGMAP));
 	// One line for the decision: where it came from, which detection state led to it, and whether
 	// WEG's AppleGraphicsDevicePolicy callback stays armed. The callback itself logs "AGDP image"
-	// lines. Without them, the WEG callback did not run; this says nothing about whether
-	// AppleGraphicsDevicePolicy itself loaded.
+	// lines. Missing lines are not proof: early kernel messages can be dropped. They say nothing
+	// about whether AppleGraphicsDevicePolicy itself loaded.
 #ifdef DEBUG
 	static const char *agdpSourceNames[] {"default", "boot-arg", "external-property", "builtin-property"};
 	DBGLOG("weg", "AGDP choice source=%s implicit=%d detect=%d native=%d mask=0x%x wegPatches=%s wegCallback=%s",
