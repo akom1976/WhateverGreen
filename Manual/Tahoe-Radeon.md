@@ -291,5 +291,8 @@ validation requests and modesets in user space with the boot time, and do not
 infer a timing rejection from absent log lines alone.
 
 Checks on the Gigabyte profile, one boot each: default, `agdpmod=detect`,
-`agdpmod=ignore`, `agdpmod=pikera`, `agdpmod=vit9696`, and a boot-arg together
-with a different `agdpmod` property to confirm the boot-arg wins.
+`agdpmod=ignore`, `agdpmod=pikera`, `agdpmod=vit9696`, an `agdpmod` property on
+the IGPU only (`source=builtin-property`), and a boot-arg together with a
+different `agdpmod` property to confirm the boot-arg wins. When counting events
+per boot, filter on each line's timestamp: `log show --end` can return lines
+seconds past the requested end.
