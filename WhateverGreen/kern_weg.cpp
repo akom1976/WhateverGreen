@@ -11,6 +11,7 @@
 #include <Headers/kern_cpu.hpp>
 #include "kern_weg.hpp"
 #include "kern_agdp_policy.hpp"
+#include "kern_tahoe_diag.hpp"
 
 #include <IOKit/graphics/IOFramebuffer.h>
 
@@ -344,10 +345,15 @@ void WEG::processKernel(KernelPatcher &patcher) {
 	// about whether AppleGraphicsDevicePolicy itself loaded.
 #ifdef DEBUG
 	static const char *agdpSourceNames[] {"default", "boot-arg", "external-property", "builtin-property"};
-	DBGLOG("weg", "AGDP choice source=%s implicit=%d detect=%d native=%d mask=0x%x wegPatches=%s wegCallback=%s",
-		   agdpSourceNames[agdpSource], agdpImplicit, agdpDetectRan, agdpNativeProfile, graphicsDisplayPolicyMod,
+	char choice[192];
+	const int length = snprintf(choice, sizeof(choice), "AGDP choice source=%s implicit=%d detect=%d native=%d mask=0x%x wegPatches=%s wegCallback=%s",
+		   agdpSourceNames[agdpSource], agdpImplicit, agdpDetectRan, agdpNativeProfile, static_cast<unsigned>(graphicsDisplayPolicyMod),
 		   graphicsDisplayPolicyMod == AGDP_NONE_SET ? "none" : "requested",
 		   graphicsDisplayPolicyMod == AGDP_NONE_SET ? "off" : "armed");
+	if (length > 0 && static_cast<size_t>(length) < sizeof(choice)) {
+		DBGLOG("weg", "%s", choice);
+		TahoeDiag::publish("WEG-AGDP-Choice", choice);
+	}
 #endif
 
 	// We need to load vinfo for cleanup and copy.
@@ -620,6 +626,7 @@ void WEG::processGraphicsPolicyStr(const char *agdp) {
 
 void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t address, size_t size) {
 	DBGLOG("weg", "AGDP image callback observed, applying mask=0x%x", graphicsDisplayPolicyMod);
+	WEG_AGDP_DIAG(TahoeDiag::publish("WEG-AGDP-Callback", "observed"));
 	if (graphicsDisplayPolicyMod & AGDP_VIT9696) {
 		uint8_t find[]    = {0xBA, 0x05, 0x00, 0x00, 0x00};
 		uint8_t replace[] = {0xBA, 0x00, 0x00, 0x00, 0x00};
@@ -631,9 +638,11 @@ void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t ad
 		if (patcher.getError() != KernelPatcher::Error::NoError) {
 			SYSLOG("weg", "failed to apply agdp vit9696's patch %d", patcher.getError());
 			DBGLOG("weg", "AGDP image vit9696=failed");
+			WEG_AGDP_DIAG(TahoeDiag::publish("WEG-AGDP-vit9696", "failed"));
 			patcher.clearError();
 		} else {
 			DBGLOG("weg", "AGDP image vit9696=applied");
+			WEG_AGDP_DIAG(TahoeDiag::publish("WEG-AGDP-vit9696", "applied"));
 		}
 	}
 
@@ -649,9 +658,11 @@ void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t ad
 		if (patcher.getError() != KernelPatcher::Error::NoError) {
 			SYSLOG("weg", "failed to apply agdp Piker-Alpha's patch %d", patcher.getError());
 			DBGLOG("weg", "AGDP image pikera=failed");
+			WEG_AGDP_DIAG(TahoeDiag::publish("WEG-AGDP-pikera", "failed"));
 			patcher.clearError();
 		} else {
 			DBGLOG("weg", "AGDP image pikera=applied");
+			WEG_AGDP_DIAG(TahoeDiag::publish("WEG-AGDP-pikera", "applied"));
 		}
 	}
 

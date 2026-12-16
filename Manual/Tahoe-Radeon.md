@@ -298,3 +298,23 @@ the IGPU only (`source=builtin-property`), and a boot-arg together with a
 different `agdpmod` property to confirm the boot-arg wins. When counting events
 per boot, filter on each line's timestamp: `log show --end` can return lines
 seconds past the requested end.
+
+## RC4 DEBUG registry diagnostics
+
+On Darwin 25 with the DEBUG kext and `-wegdbg`, run `python3 Tools/read_tahoe.py`
+after login or after recovering video via HDMI in the same boot. The IORegistry
+root holds the last observations until reboot. No NVRAM or disk persistence.
+Confirm the loaded UUID independently and save each boot's output before restarting.
+
+| Root key | Observation |
+| --- | --- |
+| WEG-AGDP-Choice | Decision, source, mask and callback configuration |
+| WEG-AGDP-Callback | observed when the WEG AGDP image callback runs |
+| WEG-AGDP-vit9696 / WEG-AGDP-pikera | Last applied or failed patch result from the patcher |
+| WEG-Radeon-Connectors | Last AMDSupport table seen across controllers, before overrides. Up to eight descriptors with type, HPD ID and sense. Unknown capacity or invalid count suppresses descriptor reads. |
+
+Absence is inconclusive. The connector wrapper may never run on a given driver.
+A descriptor cannot establish cable presence, link training or active video.
+Check those separately with AGDCDiagnose. Reader exit codes are 0 for consistent
+AGDP fields, 1 for incomplete observations and 2 for conflicts or a failed patch.
+A consistent result does not imply a native profile match or successful video.
