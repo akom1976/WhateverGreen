@@ -40,6 +40,7 @@ for variant in ('Debug', 'Release'):
                 raise ValueError(f'Unexpected diagnostic key state: {key}')
         if ((b'AGDP complete=' in data) != (variant == 'Debug')
                 or (b'AGDP choice source=' in data) != (variant == 'Debug')
+                or b'AGDP pikera-only policy selected' not in data
                 or b'ignoring -igfxkeepsched' not in data or b'-wegagdpxt' in data):
             raise ValueError('Wrong policy or configuration')
         path = Path(temp) / 'WhateverGreen'

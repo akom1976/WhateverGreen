@@ -6,8 +6,9 @@ WhateverGreen
 #### Tahoe RC4 development · automatic pikera
 
 RC4 requests only pikera on the [Gigabyte 1458:2338 profile](Manual/Tahoe-Radeon.md#rc4-automatic-pikera).
-The explicit override reached the desktop on DisplayPort and HDMI in separate boots.
-The automatic path still needs hardware validation. See [DEBUG diagnostics](Manual/Tahoe-Radeon.md#agdp-diagnostics-rc4-debug-only).
+Local DEBUG and RELEASE builds of `a2f9cc2` reached the desktop after FileVault
+unlock on DisplayPort and HDMI in separate boots without an AGDP override.
+These results apply to the tested hardware and local binaries. See [DEBUG diagnostics](Manual/Tahoe-Radeon.md#agdp-diagnostics-rc4-debug-only).
 Releases carry the CI-built kext ([release process](Manual/Tahoe-Release.md)).
 Bundle version 1.7.2b4 sorts below 1.7.2. Replace the test copy completely
 and verify the loaded version. Keep RC3 available on a separate boot volume.

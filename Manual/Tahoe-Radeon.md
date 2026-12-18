@@ -175,8 +175,26 @@ previous unpatched AGDP path on this machine.
 
 On 25G342 with a Samsung Odyssey G5, the previous unpatched profile reached
 the desktop on HDMI but lost DisplayPort after FileVault. Explicit pikera
-worked on two DP boots and one HDMI boot. The automatic path needs separate
-validation on both outputs. Wake and simultaneous outputs remain unverified.
+worked on two DP boots and one HDMI boot.
+
+### Local RC4 hardware results
+
+On 25G342 with Lilu 1.7.2, local builds of `a2f9cc2` reached the desktop
+after FileVault unlock without an agdpmod argument or device property.
+Each row represents one boot with one cable connected to the RX 6600 XT.
+
+| Boot | Build | Output | Accepted timing requests | Desktop |
+| --- | --- | --- | --- | --- |
+| O1 | DEBUG | DP 1.2, HPD_4 | 304/304 | 2560×1440, 59 Hz |
+| O2 | DEBUG | HDMI, HPD_3 | 52/52 | 2560×1440, 60 Hz |
+| O3 | RELEASE | HDMI, HPD_3 | 52/52 | 2560×1440, 60 Hz |
+| O4 | RELEASE | DP 1.2, HPD_4 | 304/304 | 2560×1440, 59 Hz |
+
+Both DEBUG boots reported automatic selection and successful application in
+IORegistry. RELEASE boots confirmed video output only. The early selection
+message was unavailable. The timing counts include repeated requests.
+These tests do not establish reliability on other ports, simultaneous displays,
+HDMI wake or CI-built candidates. KIQ timeouts on sleep entry remain open.
 
 With DEBUG and -wegdbg expect `source=default implicit=1 detect=1 native=0 mask=0x8004 wegPatches=requested wegCallback=armed`.
 Check for callback observed and pikera applied. Keep a working recovery EFI.
@@ -184,7 +202,6 @@ Check for callback observed and pikera applied. Keep a working recovery EFI.
 ## Native AGDP on Darwin 25.6
 
 Historical behaviour through RC3 and the initial diagnostic RC4 builds.
-
 
 RC2 keeps the hardware checks below and accepts Darwin 25 minor versions
 from 6 onward. Darwin 26 is excluded. This is a policy change only.

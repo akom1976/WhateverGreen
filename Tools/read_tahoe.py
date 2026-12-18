@@ -21,6 +21,16 @@ def check(props):
         mask = int(fields['mask'], 16)
     except ValueError:
         return 1
+    # Final masks must include SET and may contain only resolved patch bits.
+    if (mask & ~0xE) != 0x8000:
+        return 2
+    if fields['source'] not in ('default', 'boot-arg', 'external-property', 'builtin-property'):
+        return 2
+    if any(fields[k] not in ('0', '1') for k in ('implicit', 'detect', 'native')):
+        return 2
+    if fields['native'] == '1' and (mask != 0x8000 or fields['source'] != 'default'
+                                    or fields['implicit'] != '1' or fields['detect'] != '1'):
+        return 2
     callback = props.get('AGDP-Callback')
     results = [(mask & bit, props.get('AGDP-' + name)) for bit, name in [(2, 'vit9696'), (4, 'pikera')]]
     if fields['wegCallback'] != ('armed' if mask & 14 else 'off'):

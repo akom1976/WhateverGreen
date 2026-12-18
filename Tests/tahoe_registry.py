@@ -16,6 +16,16 @@ class Registry(unittest.TestCase):
         p['AGDP-vit9696'] = 'applied'
         self.assertEqual(check(p), 2)
 
+    def test_invalid_final_mask(self):
+        for mask in ('0x0', '0x4', '0x8001', '0x8010', '0x18000'):
+            self.assertEqual(check({'AGDP-Choice': native.replace('0x8000', mask)}), 2)
+
+    def test_invalid_profile(self):
+        for field in ('source=unknown', 'source=boot-arg', 'detect=0', 'implicit=0', 'native=2'):
+            key = field.split('=')[0]
+            line = ' '.join(field if token.startswith(key + '=') else token for token in native.split())
+            self.assertEqual(check({'AGDP-Choice': line}), 2)
+
     def test_native(self):
         p = read(f'  "WEG-AGDP-Choice" = "{native}"\n "Serial" = "private"')
         self.assertEqual(p, {'AGDP-Choice': native})
