@@ -3,11 +3,11 @@ WhateverGreen
 
 [![Tahoe CI](https://github.com/akom1976/WhateverGreen/actions/workflows/main.yml/badge.svg?branch=tahoe-dev)](https://github.com/akom1976/WhateverGreen/actions/workflows/main.yml?query=branch%3Atahoe-dev)
 
-#### Tahoe RC4 development · diagnostics only
+#### Tahoe RC4 development · automatic pikera
 
-RC4 keeps RC3's behaviour and adds DEBUG-only [AGDP diagnostics](Manual/Tahoe-Radeon.md#agdp-diagnostics-rc4-debug-only)
-to investigate missing DisplayPort output on the tested Gigabyte RX 6600 XT profile.
-Other RX 6600 XT boards with a black screen on Tahoe should use [`agdpmod=ignore`](Manual/Tahoe-Radeon.md#other-rx-6600-xt-boards).
+RC4 requests only pikera on the [Gigabyte 1458:2338 profile](Manual/Tahoe-Radeon.md#rc4-automatic-pikera).
+The explicit override reached the desktop on DisplayPort and HDMI in separate boots.
+The automatic path still needs hardware validation. See [DEBUG diagnostics](Manual/Tahoe-Radeon.md#agdp-diagnostics-rc4-debug-only).
 Releases carry the CI-built kext ([release process](Manual/Tahoe-Release.md)).
 Bundle version 1.7.2b4 sorts below 1.7.2. Replace the test copy completely
 and verify the loaded version. Keep RC3 available on a separate boot volume.

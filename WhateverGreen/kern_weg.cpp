@@ -268,8 +268,7 @@ void WEG::processKernel(KernelPatcher &patcher) {
 
 			if (graphicsDisplayPolicyMod & AGDP_DETECT) {
 				WEG_AGDP_DIAG(agdpDetectRan = true);
-				if (isGraphicsPolicyModRequired(devInfo))
-					graphicsDisplayPolicyMod = AGDP_VIT9696 | AGDP_PIKERA | AGDP_SET;
+				graphicsDisplayPolicyMod = detectGraphicsPolicyMod(devInfo);
 			}
 
 			if (devInfo->managementEngine)
@@ -346,8 +345,9 @@ void WEG::processKernel(KernelPatcher &patcher) {
 #ifdef DEBUG
 	static const char *agdpSourceNames[] {"default", "boot-arg", "external-property", "builtin-property"};
 	char choice[192];
+	// Preserve the diagnostic schema. RC4 no longer selects the RC3 native profile.
 	const int length = snprintf(choice, sizeof(choice), "AGDP choice source=%s implicit=%d detect=%d native=%d mask=0x%x wegPatches=%s wegCallback=%s",
-		   agdpSourceNames[agdpSource], agdpImplicit, agdpDetectRan, agdpNativeProfile, static_cast<unsigned>(graphicsDisplayPolicyMod),
+		   agdpSourceNames[agdpSource], agdpImplicit, agdpDetectRan, 0, static_cast<unsigned>(graphicsDisplayPolicyMod),
 		   graphicsDisplayPolicyMod == AGDP_NONE_SET ? "none" : "requested",
 		   graphicsDisplayPolicyMod == AGDP_NONE_SET ? "off" : "armed");
 	if (length > 0 && static_cast<size_t>(length) < sizeof(choice)) {
@@ -675,19 +675,19 @@ void WEG::processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t ad
 	}
 }
 
-bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
+int WEG::detectGraphicsPolicyMod(DeviceInfo *info) {
 	DBGLOG("weg", "detecting policy");
 	// Graphics policy patches are only applicable to discrete GPUs.
 	if (info->videoExternal.size() == 0) {
 		DBGLOG("weg", "no external gpus");
-		return false;
+		return AGDP_NONE_SET;
 	}
 
 	// Graphics policy patches do harm on Apple MacBooks, see:
 	// https://github.com/acidanthera/bugtracker/issues/260
 	if (info->firmwareVendor == DeviceInfo::FirmwareVendor::Apple) {
 		DBGLOG("weg", "apple firmware");
-		return false;
+		return AGDP_NONE_SET;
 	}
 
 	// We do not need AGDC patches on compatible devices.
@@ -716,10 +716,9 @@ bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
 			WIOKit::getOSDataValue(info->videoBuiltin, "device-id", p.intelDevice);
 		DBGLOG("weg", "AGDP complete=%d AMD=%04x rev=%02x sub=%04x:%04x IGPU=%04x:%04x fb=%08x",
 			   complete, p.amdDevice, p.revision, p.subsystemVendor, p.subsystem, p.intelVendor, p.intelDevice, p.framebuffer);
-		if (complete && AgdpPolicy::useNative(p)) {
-			WEG_AGDP_DIAG(agdpNativeProfile = true);
-			SYSLOG("weg", "AGDP native policy selected for Tahoe Navi 23 with headless UHD 630");
-			return false;
+		if (complete && AgdpPolicy::usePikeraOnly(p)) {
+			SYSLOG("weg", "AGDP pikera-only policy selected for Tahoe Navi 23 with headless UHD 630");
+			return AGDP_PIKERA | AGDP_SET;
 		}
 	}
 
@@ -739,11 +738,11 @@ bool WEG::isGraphicsPolicyModRequired(DeviceInfo *info) {
 	for (size_t i = 0; i < arrsize(compatibleBoards); i++) {
 		if (!strcmp(compatibleBoards[i], boardId)) {
 			DBGLOG("weg", "disabling nvidia patches on model %s", boardId);
-			return false;
+			return AGDP_NONE_SET;
 		}
 	}
 
-	return true;
+	return AGDP_VIT9696 | AGDP_PIKERA | AGDP_SET;
 }
 
 void WEG::wrapFramebufferInit(IOFramebuffer *fb) {

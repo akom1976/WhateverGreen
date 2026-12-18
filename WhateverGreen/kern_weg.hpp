@@ -272,11 +272,9 @@ private:
 	/**
 	 *  implicit: no boot-arg or property set agdpmod (exactly AGDP_DETECT).
 	 *  detectRan: the detection branch ran, which explicit agdpmod=detect also triggers.
-	 *  native: the tested native profile matched inside detection.
 	 */
 	bool agdpImplicit {false};
 	bool agdpDetectRan {false};
-	bool agdpNativeProfile {false};
 #define WEG_AGDP_DIAG(x) x
 #else
 #define WEG_AGDP_DIAG(x)
@@ -342,13 +340,13 @@ private:
 	void processGraphicsPolicyMods(KernelPatcher &patcher, mach_vm_address_t address, size_t size);
 
 	/**
-	 *  Check whether the graphics policy modification patches are required
+	 *  Select the complete patch mask for implicit or explicit detection
 	 *
 	 *  @param info  device information
 	 *
-	 *  @return true if we should continue
+	 *  @return resolved mask with AGDP_SET, including AGDP_NONE_SET for no patches
 	 */
-	bool isGraphicsPolicyModRequired(DeviceInfo *info);
+	int detectGraphicsPolicyMod(DeviceInfo *info);
 
 	/**
 	 *  Attempts to find a printable name of an Intel GPU

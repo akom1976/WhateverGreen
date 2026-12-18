@@ -17,13 +17,13 @@ static_assert(!candidate(true, true, 6, true, 0));
 static_assert(!candidate(true, true, 6, true, 2));
 
 constexpr Profile tested {0x73FF, 0xC1, 0x1458, 0x2338, 0x8086, 0x3E98, 0x3E980003};
-static_assert(useNative(tested));
-static_assert(!useNative({}));
+static_assert(usePikeraOnly(tested));
+static_assert(!usePikeraOnly({}));
 
 constexpr bool rejectsChange(unsigned Profile::*field) {
 	auto p = tested;
 	p.*field ^= 1;
-	return !useNative(p);
+	return !usePikeraOnly(p);
 }
 
 static_assert(rejectsChange(&Profile::amdDevice));
@@ -39,7 +39,7 @@ constexpr bool otherBoard(unsigned vendor, unsigned device) {
 	auto p = tested;
 	p.subsystemVendor = vendor;
 	p.subsystem = device;
-	return !useNative(p);
+	return !usePikeraOnly(p);
 }
 
 static_assert(otherBoard(0x1462, 0x5021)); // MSI MECH 2X XT
