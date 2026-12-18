@@ -14,6 +14,7 @@
 #include <IOKit/IOPlatformExpert.h>
 
 #include "kern_rad.hpp"
+#include "kern_tahoe_diag.hpp"
 
 static const char *pathFramebuffer[]		{ "/System/Library/Extensions/AMDFramebuffer.kext/Contents/MacOS/AMDFramebuffer" };
 static const char *pathRedeonX6000Framebuffer[]	{ "/System/Library/Extensions/AMDRadeonX6000Framebuffer.kext/Contents/MacOS/AMDRadeonX6000Framebuffer" };
@@ -700,6 +701,30 @@ void RAD::applyPropertyFixes(IOService *service, uint32_t connectorNum) {
 void RAD::updateConnectorsInfo(void *atomutils, t_getAtomObjectTableForType gettable, IOService *ctrl, RADConnectors::Connector *connectors, uint8_t *sz, uint8_t inputCount) {
 	if (!ctrl || !connectors || !sz)
 		return;
+#ifdef DEBUG
+	// Snapshot of the last table seen, before any WEG override. Descriptor HPD
+	// identifiers are not live connection status. Never walk unknown capacity.
+	if (TahoeDiag::enabled()) {
+		char summary[384];
+		const unsigned count = *sz;
+		const bool readable = inputCount && count <= inputCount;
+		const unsigned shown = readable ? (count < 8 ? count : 8) : 0;
+		int used = snprintf(summary, sizeof(summary), "input=%u detected=%u shown=%u",
+			static_cast<unsigned>(inputCount), count, shown);
+		for (unsigned i = 0; i < shown && used > 0 && static_cast<size_t>(used) < sizeof(summary); ++i) {
+			const auto &c = (&connectors->modern)[i];
+			const int written = snprintf(summary + used, sizeof(summary) - used,
+				" [%u:type=%x hpd=%u sense=%u]", i, c.type, static_cast<unsigned>(c.hotplug), static_cast<unsigned>(c.sense));
+			if (written <= 0 || static_cast<size_t>(written) >= sizeof(summary) - used) {
+				used = 0;
+				break;
+			}
+			used += written;
+		}
+		if (used > 0 && static_cast<size_t>(used) < sizeof(summary))
+			TahoeDiag::publish("WEG-Radeon-Connectors", summary);
+	}
+#endif
 	DBGLOG("rad", "AMDSupport connectors input=%u detected=%u", inputCount, *sz);
 	if (!RadPolicy::tableAccessible(inputCount, *sz)) {
 		// The driver returned success. Keep its scalar count without walking the table.

@@ -164,7 +164,44 @@ RX 6000 internal panel compatibility. With incomplete framebuffer hooks the
 wrappers defer to the driver. Other AppleBacklight and MCCS patches selected
 by applbkl=3 are separate and unchanged.
 
+## RC4 automatic pikera
+
+On non-Apple firmware, the implicit default selects pikera alone on Darwin 25.6
+and later 25.x releases for board Mac-AF89B6D9451A490B with one external
+1002:73FF C1 GPU (1458:2338) and Intel 8086:3E98 reporting 0x3E980003.
+Incomplete or different profiles retain upstream detection. Explicit settings,
+including detect, bypass the exception. Use agdpmod=ignore to restore the
+previous unpatched AGDP path on this machine.
+
+On 25G342 with a Samsung Odyssey G5, the previous unpatched profile reached
+the desktop on HDMI but lost DisplayPort after FileVault. Explicit pikera
+worked on two DP boots and one HDMI boot.
+
+### Local RC4 hardware results
+
+On 25G342 with Lilu 1.7.2, local builds of `a2f9cc2` reached the desktop
+after FileVault unlock without an agdpmod argument or device property.
+Each row represents one boot with one cable connected to the RX 6600 XT.
+
+| Boot | Build | Output | Accepted timing requests | Desktop |
+| --- | --- | --- | --- | --- |
+| O1 | DEBUG | DP 1.2, HPD_4 | 304/304 | 2560×1440, 59 Hz |
+| O2 | DEBUG | HDMI, HPD_3 | 52/52 | 2560×1440, 60 Hz |
+| O3 | RELEASE | HDMI, HPD_3 | 52/52 | 2560×1440, 60 Hz |
+| O4 | RELEASE | DP 1.2, HPD_4 | 304/304 | 2560×1440, 59 Hz |
+
+Both DEBUG boots reported automatic selection and successful application in
+IORegistry. RELEASE boots confirmed video output only. The early selection
+message was unavailable. The timing counts include repeated requests.
+These tests do not establish reliability on other ports, simultaneous displays,
+HDMI wake or CI-built candidates. KIQ timeouts on sleep entry remain open.
+
+With DEBUG and -wegdbg expect `source=default implicit=1 detect=1 native=0 mask=0x8004 wegPatches=requested wegCallback=armed`.
+Check for callback observed and pikera applied. Keep a working recovery EFI.
+
 ## Native AGDP on Darwin 25.6
+
+Historical behaviour through RC3 and the initial diagnostic RC4 builds.
 
 RC2 keeps the hardware checks below and accepts Darwin 25 minor versions
 from 6 onward. Darwin 26 is excluded. This is a policy change only.
@@ -258,7 +295,7 @@ No KIQ or SATA workaround is included.
 
 ## Other RX 6600 XT boards
 
-The automatic native AGDP selection only covers the tested Gigabyte
+The automatic pikera-only selection only covers the tested Gigabyte
 1458:2338 board. RC2's `-wegagdpxt` trials for MSI, PowerColor and
 Sapphire boards were removed in RC3: they were never validated on hardware.
 
@@ -273,13 +310,13 @@ a board to the automatic selection.
 
 ## AGDP diagnostics (RC4, DEBUG only)
 
-RC4 changes no AGDP behaviour. With `-wegdbg` it logs where the choice came
+With `-wegdbg` it logs where the choice came
 from and what WEG did with it, so a DisplayPort and an HDMI boot can be
 compared line by line. The fields and their assignments exist only in DEBUG.
 
 | Line | Meaning |
 | --- | --- |
-| `AGDP choice source=… implicit=… detect=… native=… mask=… wegPatches=… wegCallback=…` | Once per boot, after the decision. `source` is `boot-arg`, `external-property`, `builtin-property` or `default`. `implicit=1` means no boot-arg or property set `agdpmod`. `detect=1` means the detection branch ran, which explicit `agdpmod=detect` also triggers; only `implicit=1` can select the tested native profile. `native=1` means that profile matched. `wegPatches=none` means WEG applies no AGDP patch; Apple's policy is then whatever AppleGraphicsDevicePolicy does by itself. `wegCallback=off` means WEG will not run its AGDP callback. |
+| `AGDP choice source=… implicit=… detect=… native=… mask=… wegPatches=… wegCallback=…` | Once per boot, after the decision. `source` is `boot-arg`, `external-property`, `builtin-property` or `default`. `implicit=1` means no boot-arg or property set `agdpmod`. `detect=1` means the detection branch ran, which explicit `agdpmod=detect` also triggers; only `implicit=1` can select automatic pikera. The legacy `native` field remains zero in this build. `wegPatches=none` means WEG applies no AGDP patch; Apple's policy is then whatever AppleGraphicsDevicePolicy does by itself. `wegCallback=off` means WEG will not run its AGDP callback. |
 | `AGDP image callback observed, applying mask=…` | WEG's callback ran for the AppleGraphicsDevicePolicy image. |
 | `AGDP image vit9696=applied/failed`, `AGDP image pikera=applied/failed` | Result of each requested byte patch. |
 
@@ -298,3 +335,23 @@ the IGPU only (`source=builtin-property`), and a boot-arg together with a
 different `agdpmod` property to confirm the boot-arg wins. When counting events
 per boot, filter on each line's timestamp: `log show --end` can return lines
 seconds past the requested end.
+
+## RC4 DEBUG registry diagnostics
+
+On Darwin 25 with the DEBUG kext and `-wegdbg`, run `python3 Tools/read_tahoe.py`
+after login or after recovering video via HDMI in the same boot. The IORegistry
+root holds the last observations until reboot. No NVRAM or disk persistence.
+Confirm the loaded UUID independently and save each boot's output before restarting.
+
+| Root key | Observation |
+| --- | --- |
+| WEG-AGDP-Choice | Decision, source, mask and callback configuration |
+| WEG-AGDP-Callback | observed when the WEG AGDP image callback runs |
+| WEG-AGDP-vit9696 / WEG-AGDP-pikera | Last applied or failed patch result from the patcher |
+| WEG-Radeon-Connectors | Last AMDSupport table seen across controllers, before overrides. Up to eight descriptors with type, HPD ID and sense. Unknown capacity or invalid count suppresses descriptor reads. |
+
+Absence is inconclusive. The connector wrapper may never run on a given driver.
+A descriptor cannot establish cable presence, link training or active video.
+Check those separately with AGDCDiagnose. Reader exit codes are 0 for consistent
+AGDP fields, 1 for incomplete observations and 2 for conflicts or a failed patch.
+A consistent result does not imply a profile match or successful video.

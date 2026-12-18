@@ -1,5 +1,9 @@
  WhateverGreen Changelog
 =======================
+#### Tahoe RC4 development
+- Select pikera alone for the Gigabyte 1458:2338 Tahoe profile. Keep explicit overrides and other profiles unchanged.
+- Report AGDP selection and patch results through IORegistry on DEBUG builds with `-wegdbg`.
+
 #### Tahoe RC3 development
 - Keep the tested native AGDP profile and remove the unvalidated `-wegagdpxt` trials.
 - Derive release metadata from Xcode settings. Preserve the exact CI archives tested on hardware.
